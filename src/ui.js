@@ -8,6 +8,7 @@
     mod: `<svg width="${s}" height="${s}" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5 9.8 9.5H0.2Z" fill="var(--warn)"/></svg>`,
     high: `<svg width="${s}" height="${s}" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0 10 5 5 10 0 5Z" fill="var(--crit)"/></svg>`
   })[k];
+  const ARROW = (dir, cls, s = 12) => `<svg class="arr ${cls}" width="${s}" height="${s}" viewBox="0 0 12 12" aria-hidden="true"><path d="${dir === 'up' ? 'M6 10.5V1.5M2 5.5l4-4 4 4' : dir === 'down' ? 'M6 1.5v9M2 6.5l4 4 4-4' : 'M2 6h8'}"/></svg>`;
   const pill = band => `<span class="pill ${bk(band)}">${G(bk(band))}${band}</span>`;
   const pct = p => (p * 100).toFixed(1) + '%';
   const rec = (a, w = S.week) => D.byAthlete[a.id][SEASON][w - 1];
@@ -49,6 +50,7 @@
       + `Across available athletes, the average chance of a time-loss injury this week is ${pct(avg)}, against ${pct(D.backtest.rate)} over all simulated weeks.`;
     $('#wk-label').textContent = 'Week ' + S.week + ' of ' + D.WEEKS;
     $('#wk-sub').textContent = D.phaseOf(S.week) + ', ' + YEAR;
+    $('#ath-week').textContent = 'Week ' + S.week + ' of ' + D.WEEKS + ', ' + D.phaseOf(S.week).toLowerCase();
     $('#wk-prev').disabled = S.week <= 1; $('#wk-next').disabled = S.week >= D.WEEKS;
   }
 
@@ -128,9 +130,11 @@
         continue;
       }
       const s = x.live.total, k = bk(x.live.band), dl = x.prev === null ? null : s - x.prev;
-      const delta = dl === null ? '<span aria-label="No score last week">n/a</span>' : dl === 0 ? 'No change' : (dl > 0 ? 'Up ' : 'Down ') + Math.abs(dl);
+      const delta = dl === null ? '<span class="chg none" aria-label="No score last week">n/a</span>'
+        : dl === 0 ? `<span class="chg" aria-label="No change">${ARROW('flat', 'flat')}0</span>`
+        : `<span class="chg" aria-label="${dl > 0 ? 'Up ' + dl + ', higher risk' : 'Down ' + -dl + ', lower risk'}">${ARROW(dl > 0 ? 'up' : 'down', dl > 0 ? 'bad' : 'good')}${Math.abs(dl)}</span>`;
       h += `<tr class="${cls}" data-id="${a.id}" tabindex="0" aria-label="${name(a)}, score ${s}, ${x.live.band}"><td>${who}</td><td>${pill(x.live.band)}</td>`
-        + `<td><div class="scorecell"><b>${s}</b><span class="meter"><i class="${k}" style="width:${Math.min(s, MAXS) / MAXS * 100}%"></i></span></div></td>`
+        + `<td><div class="scorecell"><b>${s}</b><span class="meter"><i class="${k}" style="width:${Math.min(s, MAXS) / MAXS * 100}%"></i></span><span class="chg-in">${dl ? delta : ''}</span></div></td>`
         + `<td class="num">${pct(D.chanceOf(s))}</td><td class="c-delta delta">${delta}</td>`
         + `<td class="c-spark">${spark(a)}</td></tr>`;
     }
@@ -140,7 +144,7 @@
   /* ---------- athlete detail ---------- */
   function renderDetail() {
     const x = S.snap.find(o => o.a.id === S.sel), a = x.a, r = x.r, box = $('#detail');
-    const head = `<div class="d-head"><div class="d-num">${a.num}</div><div class="d-id"><h2>${a.pos}, ${a.group === 'Roster' ? 'team roster' : 'outside client'}</h2><p>Age ${a.age}, about ${a.mpg} minutes a game</p></div><div id="d-pill"></div></div>`;
+    const head = `<div class="d-head"><div class="d-num">${a.num}</div><div class="d-id"><h2>${a.pos}, ${a.group === 'Roster' ? 'team roster' : 'outside client'}</h2><p>Age ${a.age}, ${roleOf(a)}, about ${a.mpg} minutes a game</p><a class="linkbtn d-open" href="#athlete-${a.num}">Open her full report</a></div><div id="d-pill"></div></div>`;
     const trend = `<div class="sec"><h3>Risk score this season</h3><div id="trend"></div><div class="keys" style="margin-top:6px"><span><svg width="18" height="10" aria-hidden="true"><line x1="0" x2="18" y1="5" y2="5" stroke="var(--accent)" stroke-width="2"/></svg>Risk score</span><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="var(--crit)"/></svg>Time-loss injury</span><span><svg width="14" height="10" aria-hidden="true"><rect width="14" height="10" fill="var(--line)"/></svg>Out injured</span></div></div>`;
     if (x.out) {
       box.innerHTML = head + `<p class="d-sum">Out injured with a <b>${r.outType.toLowerCase()}</b> problem, week ${r.outWeek} of ${r.outTotal}. She rejoins the board on her return, with the return-to-play factor active for 8 weeks.</p>` + trend;
@@ -150,6 +154,8 @@
     S.games = r.games;
     const maxMin = Math.max(160, Math.ceil((r.minutes + 20) / 10) * 10);
     box.innerHTML = head + '<p class="d-sum" id="d-sum"></p>'
+      + '<div class="sec"><h3>Key indicators</h3><div class="inds" id="d-ind"></div></div>'
+      + '<div class="sec"><h3>Options to discuss</h3><ul class="options" id="d-options"></ul><p class="fine" style="margin-top:8px">Decision support only. The treating clinician makes the call.</p></div>'
       + '<div class="sec"><h3>How this score built up</h3><div id="d-chain"></div></div>'
       + '<div class="sec"><h3>Where the risk sits</h3><div class="types" id="d-types"></div></div>'
       + courtHTML(r)
@@ -159,8 +165,7 @@
           <div class="ctl"><span id="wi-g-l">Games played</span><div class="seg" role="group" aria-labelledby="wi-g-l" id="wi-games">${[0, 1, 2, 3, 4].map(g => `<button type="button" data-g="${g}">${g}</button>`).join('')}</div><span></span></div>
           <div class="ctl"><label for="wi-sleep">Average sleep</label><input type="range" id="wi-sleep" min="5" max="9" step="0.1" value="${r.sleep}"><output id="wi-sleep-o" for="wi-sleep"></output></div>
           <label class="switch"><input type="checkbox" id="wi-b2b"${r.b2b ? ' checked' : ''}>Plays both nights of a back-to-back</label>
-          <div class="wi-result" id="wi-result"></div></div>`
-      + '<div class="sec"><h3>Options to discuss</h3><ul class="options" id="d-options"></ul><p class="fine" style="margin-top:8px">Decision support only. The treating clinician makes the call.</p></div>';
+          <div class="wi-result" id="wi-result"></div></div>`;
     refreshDetail(); renderTrend();
   }
   function refreshDetail() {
@@ -168,7 +173,9 @@
     const sc = x.live, s = sc.total, p = D.chanceOf(s), rel = p / D.backtest.rate;
     $('#d-pill').innerHTML = pill(sc.band);
     $('#d-sum').innerHTML = `Score <b>${s}</b>. About a <b>${pct(p)}</b> chance of a time-loss injury this week, <b>${rel.toFixed(1)} times</b> the all-weeks average.`;
-    $('#d-chain').innerHTML = chainHTML(x.a, S.what ? { ...x.r, ...S.what } : x.r, sc);
+    const wkLive = S.what ? { ...x.r, ...S.what } : x.r;
+    $('#d-ind').innerHTML = indicatorsHTML(x, wkLive, sc);
+    $('#d-chain').innerHTML = chainHTML(x.a, wkLive, sc);
     $('#d-types').innerHTML = typesHTML(sc);
     const w = S.what || x.r;
     $('#wi-min-o').textContent = w.minutes + ' min'; $('#wi-sleep-o').textContent = (+w.sleep).toFixed(1) + ' h';
@@ -178,14 +185,14 @@
     $('#wi-result').innerHTML = S.what
       ? `<span>Score <span class="big">${b.total}</span> <span class="muted">to</span> <span class="big">${s}</span></span><span>Chance ${pct(D.chanceOf(b.total))} <span class="muted">to</span> <b>${pct(p)}</b></span>${pill(sc.band)}<span class="muted">Load ${w.load >= 0 ? 'up' : 'down'} ${Math.abs(w.load)}% on her 4-week average</span>`
       : '<span class="muted">Move a control to see how the score responds.</span>';
-    $('#d-options').innerHTML = optionsHTML(sc);
+    $('#d-options').innerHTML = optionsHTML(x.a, wkLive, sc);
   }
   function readControls() {
     const x = S.snap.find(o => o.a.id === S.sel), r = x.r;
     const minutes = +$('#wi-min').value, sleep = +$('#wi-sleep').value, b2b = $('#wi-b2b').checked ? 1 : 0, games = S.games;
     const avg4 = (r.minutes + 25) / Math.max(0.2, 1 + r.load / 100);
     const load = Math.round((minutes + 25 - avg4) / avg4 * 100);
-    S.what = minutes !== r.minutes || sleep !== r.sleep || b2b !== r.b2b || games !== r.games ? { minutes, sleep, b2b, games, load, roadGames: Math.min(r.roadGames, games) } : null;
+    S.what = minutes !== r.minutes || sleep !== r.sleep || b2b !== r.b2b || games !== r.games ? { minutes, sleep, b2b, games, load, roadGames: Math.min(r.roadGames, games), minUp: r.minAvg4 && games ? (minutes / games - r.minAvg4) / r.minAvg4 : 0 } : null;
     live();
   }
 
@@ -227,8 +234,8 @@
 
 
   /* ---------- how a score builds up ---------- */
-  const FACTS = { 'Schedule and travel': ['games', 'minutes', 'b2b', 'load', 'away', 'tz', 'alt', 'phase'], 'Recovery': ['sleep', 'sleepQ', 'stress'], 'Body signals': ['soreness', 'fatigue', 'pain', 'cmj'] };
-  const ALWAYS = new Set(['games', 'minutes', 'load', 'away', 'sleep', 'sleepQ', 'stress', 'soreness', 'fatigue', 'pain', 'cmj']);
+  const FACTS = { 'Schedule and travel': ['games', 'minutes', 'play', 'b2b', 'load', 'away', 'tz', 'alt', 'phase'], 'Recovery': ['sleep', 'sleepQ', 'stress'], 'Body signals': ['soreness', 'fatigue', 'pain', 'cmj'] };
+  const ALWAYS = new Set(['games', 'minutes', 'play', 'load', 'away', 'sleep', 'sleepQ', 'stress', 'soreness', 'fatigue', 'pain', 'cmj']);
   const SAY = { 'Her history': ['Her history', 'carries', 'adds'], 'Schedule and travel': ['Schedule and travel', 'carry', 'add'], 'Recovery': ['Recovery', 'carries', 'adds'], 'Body signals': ['Body signals', 'carry', 'add'] };
   function chainHTML(a, wk, sc) {
     const by = Object.fromEntries(sc.drivers.map(d => [d.id, d]));
@@ -236,7 +243,7 @@
     const stages = D.STAGES.map(st => {
       const items = st === 'Her history'
         ? sc.drivers.filter(d => d.scope === st).map(d => ({ text: d.text, pts: d.pts }))
-        : FACTS[st].filter(id => by[id] || ALWAYS.has(id)).map(id => ({ text: D.driverText(id, a, wk), pts: by[id] ? by[id].pts : 0 }));
+        : FACTS[st].filter(id => by[id] || (ALWAYS.has(id) && !(id === 'play' && !wk.minAvg4))).map(id => ({ text: D.driverText(id, a, wk), pts: by[id] ? by[id].pts : 0 }));
       const sub = items.reduce((s, i) => s + i.pts, 0); run += sub;
       return { st, items, sub, run };
     });
@@ -257,23 +264,32 @@
     const mx = Math.max(...sc.typeShare);
     return D.TYPES.map((t, i) => `<div class="typ${sc.typeShare[i] === mx ? ' top' : ''}"><span>${t}</span><span class="track"><i style="width:${sc.typeShare[i] / 0.6 * 100}%;max-width:100%"></i></span><span class="v">${Math.round(sc.typeShare[i] * 100)}%</span></div>`).join('');
   }
-  function optionsHTML(sc) {
-    const order = { 'Schedule and travel': 0, 'Recovery': 1, 'Body signals': 2, 'Her history': 3 }, seen = new Set(), opts = [];
-    for (const d of sc.drivers.slice().sort((p, q) => order[p.scope] - order[q.scope] || q.pts - p.pts)) {
-      const t = D.ADVICE[d.id]; if (t && !seen.has(t)) { seen.add(t); opts.push(t); } if (opts.length === 3) break;
-    }
-    return (opts.length ? opts : ['Nothing flagged. Keep the current plan.']).map(t => `<li>${t}</li>`).join('');
+  function optionsHTML(a, wk, sc) {
+    const o = D.advise(a, wk, sc).options.slice(0, 3).map(x => x.text);
+    return (o.length ? o : ['Nothing flagged. Keep the current plan.']).map(t => `<li>${t}</li>`).join('');
+  }
+  const roleOf = a => a.mpg >= 26 ? 'starter' : a.mpg >= 15 ? 'rotation player' : 'bench player';
+  const signed = (v, unit) => (Math.round(v) === 0 ? 'level' : (v > 0 ? 'up ' : 'down ') + Math.abs(Math.round(v)) + unit);
+  function indicatorsHTML(x, wk, sc) {
+    const r = x.r, play = sc.drivers.some(d => d.id === 'play'), fp = v => Math.round(v * 100) + '%';
+    const row = (k, label, text, tag, cls) => `<div class="ind${tag ? ' on' : ''}">${G(k, 10)}<b>${label}</b><span class="v">${text}</span>${tag ? `<span class="tag ${cls}">${tag}</span>` : ''}</div>`;
+    const per = wk.games ? Math.round(wk.minutes / wk.games) : 0;
+    let h = row(play ? 'high' : 'low', 'Playing time', wk.minAvg4 ? `${per} minutes a game, ${signed(wk.minUp * 100, '%')}${Math.round(wk.minUp * 100) === 0 ? ' with' : ' on'} her last 4 weeks` : `${per} minutes a game. Too early in the season to compare.`, play ? 'High-risk indicator' : '', 'risk');
+    h += r.prod ? row(r.drop ? 'mod' : 'low', 'Production', `Scoring per minute ${signed(-r.prod.pts * 100, '%')}, shooting ${signed(-r.prod.fg * 100, ' points')}, rebounding per minute ${signed(-r.prod.reb * 100, '%')} against her season`, r.drop ? 'Key alert' : '', 'alert')
+      : row('low', 'Production', 'Too early in the season to compare.', '', '');
+    h += r.box && r.prior3 !== null ? row(r.shotShift ? 'mod' : 'low', 'Shot mix', `${fp(r.box.share3)} of her shots from three, ${fp(r.prior3)} before this week`, r.shotShift ? 'Watch' : '', 'alert') : '';
+    return h;
   }
 
   /* ---------- try it: build your own week ---------- */
   const BASE = { tl12: 0, rtpOn: false, acl: false, ankleHx: false, surgery: false, laxity: false, landing: false, hip: false, noOff: false, leaf: false,
-    games: 2, roadGames: 0, minutes: 60, b2b: false, load: 0, nightsAway: 0, tz: 0, alt: false, phase: 'Mid season',
+    games: 2, roadGames: 0, minutes: 60, minUpPct: 0, b2b: false, load: 0, nightsAway: 0, tz: 0, alt: false, phase: 'Mid season',
     sleep: 7.6, sleepQ: 4, stress: 2, soreness: 2, fatigue: 2, pain: 1, cmj: 0 };
   const PRESETS = [
     ['Home week, well rested', {}],
     ['Road trip at altitude', { ankleHx: true, games: 3, roadGames: 3, minutes: 96, b2b: true, load: 14, nightsAway: 5, tz: 2, alt: true, sleep: 6.4, sleepQ: 2, stress: 3, soreness: 3.5, fatigue: 4, pain: 2, cmj: -8 }],
-    ['Back from an ankle sprain', { tl12: 1, rtpOn: true, ankleHx: true, games: 3, roadGames: 1, minutes: 72, load: 32, nightsAway: 2, tz: 1, sleep: 7.2, sleepQ: 3, soreness: 3, fatigue: 2.5, pain: 4, cmj: -4 }],
-    ['Playoff push', { tl12: 1, noOff: true, hip: true, games: 3, roadGames: 2, minutes: 112, b2b: false, load: 22, nightsAway: 4, tz: 1, phase: 'Playoffs', sleep: 6.8, sleepQ: 3, stress: 4, soreness: 4, fatigue: 4, pain: 3, cmj: -11 }]
+    ['Back from an ankle sprain', { tl12: 1, rtpOn: true, ankleHx: true, games: 3, roadGames: 1, minutes: 72, minUpPct: 25, load: 32, nightsAway: 2, tz: 1, sleep: 7.2, sleepQ: 3, soreness: 3, fatigue: 2.5, pain: 4, cmj: -4 }],
+    ['Playoff push', { tl12: 1, noOff: true, hip: true, games: 3, roadGames: 2, minutes: 112, minUpPct: 18, b2b: false, load: 22, nightsAway: 4, tz: 1, phase: 'Playoffs', sleep: 6.8, sleepQ: 3, stress: 4, soreness: 4, fatigue: 4, pain: 3, cmj: -11 }]
   ];
   let V = { ...BASE, ...PRESETS[1][1] }, preset = 1;
   const R_ = (k, label, min, max, step, fmt) => ({ k, t: 'range', label, min, max, step, fmt });
@@ -290,6 +306,7 @@
       { k: 'games', t: 'seg', label: 'Games in 7 days', opts: [0, 1, 2, 3, 4].map(n => [n, String(n)]) },
       { k: 'roadGames', t: 'seg', label: 'Of those, away', opts: [0, 1, 2, 3, 4].map(n => [n, String(n)]) },
       R_('minutes', 'Minutes planned', 0, 160, 1, v => v + ' min'),
+      R_('minUpPct', 'Minutes per game against her last 4 weeks', -30, 60, 1, v => (v > 0 ? '+' : '') + v + '%'),
       R_('load', 'Load against her 4-week average', -40, 60, 1, v => (v > 0 ? '+' : '') + v + '%'),
       R_('nightsAway', 'Nights away from home', 0, 7, 1, v => String(v)),
       { k: 'tz', t: 'seg', label: 'Time zones crossed', opts: [0, 1, 2, 3].map(n => [n, String(n)]) },
@@ -306,6 +323,7 @@
   function sbScore() {
     const a = { acl: V.acl, ankleHx: V.ankleHx, surgery: V.surgery, laxity: V.laxity, landing: V.landing, hip: V.hip, noOff: V.noOff, leaf: V.leaf };
     const wk = { tl12: V.tl12, rtp: V.rtpOn ? 3 : null, games: V.games, roadGames: Math.min(V.roadGames, V.games), minutes: V.minutes, b2b: V.b2b ? 1 : 0, load: V.load,
+      minUp: V.games ? V.minUpPct / 100 : 0, minAvg4: V.games ? V.minutes / V.games / (1 + V.minUpPct / 100) : null,
       nightsAway: V.nightsAway, awayPrev: V.nightsAway, tz: V.tz, alt: V.alt ? 1 : 0, phase: V.phase, sleep: V.sleep, sleepQ: V.sleepQ, stress: V.stress, soreness: V.soreness, fatigue: V.fatigue, pain: V.pain, cmj: V.cmj };
     return { a, wk, sc: D.score(a, wk) };
   }
@@ -335,7 +353,7 @@
       <div class="zlabels" aria-hidden="true"><span style="left:0">Low</span><span style="left:${zw[0]}%">Moderate</span><span style="left:${zw[0] + zw[1]}%">High</span></div></div>
       <div class="sec"><h3>How this score built up</h3>${chainHTML(a, wk, sc)}</div>
       <div class="sec"><h3>Where the risk sits</h3><div class="types">${typesHTML(sc)}</div></div>
-      <div class="sec"><h3>Options to discuss</h3><ul class="options">${optionsHTML(sc)}</ul></div>`;
+      <div class="sec"><h3>Options to discuss</h3><ul class="options">${optionsHTML(a, wk, sc)}</ul></div>`;
     $('#sb-bar').innerHTML = `<span><b>${s}</b> risk score</span>${pill(sc.band)}<span><b>${pct(p)}</b> chance</span>`;
   }
   function sbSet(k, v) {
@@ -363,13 +381,12 @@
     const b = r.box, s = r.boxSeason; if (!b) return '';
     const f1 = v => v.toFixed(1), fp = v => Math.round(v * 100) + '%';
     const row = (t, x, y) => `<tr><td>${t}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`;
-    const note = r.shotShift
-      ? `<p class="watch">${G('mod', 10)}<span><b>Her shot mix has moved outside.</b> ${fp(b.share3)} of her shots came from three, against ${fp(r.prior3)} before this week. That can be a sign of avoiding contact. It is a watch signal and adds no points to the score.</span></p>`
-      : '<p class="fine" style="margin-top:8px">Shot mix is in line with her season. A clear move toward outside shots would be flagged here as a possible sign of avoiding contact.</p>';
+    const dip = r.drop ? `<p class="watch">${G('mod', 10)}<span><b>Her numbers have dipped.</b> Per minute and against her season so far, scoring is ${signed(-r.drop.pts * 100, '%')}, shooting is ${signed(-r.drop.fg * 100, ' points')} and rebounding is ${signed(-r.drop.reb * 100, '%')}. A drop like this is a key alert. It adds no points to the score.</span></p>` : '';
+    const mix = r.shotShift ? `<p class="watch">${G('mod', 10)}<span><b>Her shot mix has moved outside.</b> ${fp(b.share3)} of her shots came from three, against ${fp(r.prior3)} before this week. That can be a sign of avoiding contact. It is a watch signal and adds no points to the score.</span></p>` : '';
     return `<div class="sec"><h3>On court</h3><div class="scroll-x"><table class="plain court"><thead><tr><th></th><th class="n">Last 7 days</th><th class="n">Season so far</th></tr></thead><tbody>`
-      + row('Points per game', f1(b.ppg), f1(s.ppg)) + row('Rebounds per game', f1(b.rpg), f1(s.rpg)) + row('Field goal percentage', fp(b.fg), fp(s.fg))
+      + row('Minutes per game', f1(b.mpg), f1(s.mpg)) + row('Points per game', f1(b.ppg), f1(s.ppg)) + row('Rebounds per game', f1(b.rpg), f1(s.rpg)) + row('Field goal percentage', fp(b.fg), fp(s.fg))
       + row('Shots per game', f1(b.fga), f1(s.fga)) + row('Three-point attempts per game', f1(b.tpa), f1(s.tpa)) + row('Share of shots from three', fp(b.share3), fp(s.share3))
-      + `</tbody></table></div>${note}</div>`;
+      + `</tbody></table></div>${dip}${mix}</div>`;
   }
 
   /* ---------- today: the daily report ---------- */
@@ -380,29 +397,46 @@
   }
   function renderHome(snap) {
     const ok = snap.filter(x => !x.out), outs = snap.filter(x => x.out);
+    const playUp = x => x.base.drivers.some(d => d.id === 'play');
     const high = ok.filter(x => x.base.band === 'High');
-    const healing = [];
+    const keys = ok.filter(x => x.base.band !== 'High' && (playUp(x) || x.r.drop)).sort((p, q) => (q.r.drop ? 1 : 0) - (p.r.drop ? 1 : 0) || q.r.minUp - p.r.minUp);
+    const taken = new Set([...high, ...keys].map(x => x.a.id)), healing = [];
     for (const x of ok) {
-      const k = x.r.rtp; if (k === null || k > 8 || x.base.band === 'High') continue;
+      const k = x.r.rtp; if (k === null || taken.has(x.a.id)) continue;
       const inj = lastInjury(x.a), back = k > 0 && S.week - k >= 1 ? rec(x.a, S.week - k) : null;
       const drop = back && back.status === 'ok' ? back.score - x.base.total : 0;
       if (k > 0 && drop < 0) continue;
       const after = inj ? ' after ' + INJ[inj.injType] : '';
-      healing.push({ x, text: k === 0 ? `Returns to play this week${after}.` : `Back ${k} ${plural(k, 'week', 'weeks')}${after}. Risk score ${drop > 0 ? 'down ' + drop + ' since her return' : 'steady since her return'}. Pain ${x.r.pain} out of 10, jump height ${x.r.cmj >= 0 ? 'at or above' : 'within ' + Math.abs(x.r.cmj) + '% of'} baseline.` });
+      healing.push({ x, drop, text: k === 0 ? `Returns to play this week${after}.` : `Back ${k} ${plural(k, 'week', 'weeks')}${after}. Risk score ${drop > 0 ? 'down ' + drop + ' since her return' : 'steady since her return'}. Pain ${x.r.pain} out of 10, jump height ${x.r.cmj >= 0 ? 'at or above' : 'within ' + Math.abs(x.r.cmj) + '% of'} baseline.` });
     }
     for (const x of outs) { const left = x.r.outTotal - x.r.outWeek; healing.push({ x, out: true, text: `Out with ${INJ[x.r.outType]}, week ${x.r.outWeek} of ${x.r.outTotal}. ` + (left ? `${numWord(left)} more ${plural(left, 'week', 'weeks')} planned.` : 'Due back next week.') }); }
-    const who = a => `<span class="jersey${a.group === 'Roster' ? '' : ' client'}">${a.num}</span>`;
+    const jersey = a => `<span class="jersey${a.group === 'Roster' ? '' : ' client'}">${a.num}</span>`;
+    const who = a => `<span class="rc-who"><b>${a.pos}, ${roleOf(a)}</b>${a.group === 'Roster' ? 'Team roster' : 'Outside client'}, age ${a.age}</span>`;
+    const chips = x => {
+      const c = [];
+      if (playUp(x)) c.push(`<span class="chip">${ARROW('up', 'bad')}Playing time up ${Math.round(x.r.minUp * 100)}%</span>`);
+      if (x.r.drop) c.push(`<span class="chip">${ARROW('down', 'warn')}Production down</span>`);
+      if (x.r.shotShift) c.push(`<span class="chip">${G('mod', 9)}Shot mix moved outside</span>`);
+      return c.length ? `<span class="chips">${c.join('')}</span>` : '';
+    };
+    const used = new Set();
     const alerts = high.map(x => {
-      const sc = x.base, opt = optionsHTML(sc).replace(/<\/?li>/g, '|').split('|').filter(Boolean)[0];
-      return `<a class="rcard alert" href="#this-week" data-id="${x.a.id}">${who(x.a)}<span class="rc-main"><b>${x.a.pos}, ${x.a.group === 'Roster' ? 'team roster' : 'outside client'}</b><span>${sc.drivers.slice(0, 2).map(d => d.text).join('. ')}.</span><span class="rc-do">${opt}</span></span><span class="rc-side">${pill(sc.band)}<span class="num">Score ${sc.total}, ${pct(D.chanceOf(sc.total))} chance</span></span></a>`;
+      const sc = x.base, ad = D.advise(x.a, x.r, sc), top = ad.options.slice(0, 3), pick = top.find(o => !used.has(o.id)) || top[0];
+      if (pick) used.add(pick.id);
+      return `<a class="rcard alert" href="#athlete-${x.a.num}">${jersey(x.a)}<span class="rc-main">${who(x.a)}<span class="rc-sum">${ad.summary}</span>${chips(x)}${pick ? `<span class="rc-do"><b>First step</b>${pick.text}</span>` : ''}</span><span class="rc-side">${pill(sc.band)}<span class="num">Score ${sc.total}, ${pct(D.chanceOf(sc.total))} chance</span></span></a>`;
     }).join('');
-    const heals = healing.map(h => `<a class="rcard heal" href="#this-week" data-id="${h.x.a.id}">${who(h.x.a)}<span class="rc-main"><b>${h.x.a.pos}, ${h.x.a.group === 'Roster' ? 'team roster' : 'outside client'}</b><span>${h.text}</span></span><span class="rc-side">${h.out ? '<span class="pill out">Out</span>' : pill(h.x.base.band) + spark(h.x.a)}</span></a>`).join('');
-    const nh = high.length, ng = healing.length;
+    const keyCards = keys.map(x => {
+      const sc = x.base, opts = D.advise(x.a, x.r, sc).options, pick = opts.find(o => o.id === (x.r.drop ? 'drop' : 'play')) || opts[0];
+      return `<a class="rcard key" href="#athlete-${x.a.num}">${jersey(x.a)}<span class="rc-main">${who(x.a)}${chips(x)}<span class="rc-do">${pick.text}</span></span><span class="rc-side">${pill(sc.band)}<span class="num">Score ${sc.total}</span></span></a>`;
+    }).join('');
+    const heals = healing.map(h => `<a class="rcard heal" href="#athlete-${h.x.a.num}">${jersey(h.x.a)}<span class="rc-main">${who(h.x.a)}${h.drop > 0 ? `<span class="chips"><span class="chip">${ARROW('down', 'good')}Risk score down ${h.drop}</span></span>` : ''}<span class="rc-sum">${h.text}</span></span><span class="rc-side">${h.out ? '<span class="pill out">Out</span>' : pill(h.x.base.band) + spark(h.x.a)}</span></a>`).join('');
+    const nh = high.length, nk = keys.length, ng = healing.length;
     $('#v-today').innerHTML = `
       <div class="prose"><p class="rep-date">Daily report, week ${S.week} of ${D.WEEKS}, ${D.phaseOf(S.week).toLowerCase()}</p>
-        <h1>${nh ? numWord(nh) + ' ' + plural(nh, 'athlete needs', 'athletes need') + ' attention today' : 'No athletes need attention today'}</h1>
-        <p>${ok.length} of ${snap.length} athletes are available and ${ok.length - nh} of them sit in the Low or Moderate band. ${ng ? numWord(ng) + ' ' + plural(ng, 'is', 'are') + ' recovering on track.' : ''}</p></div>
+        <h1>${nh ? numWord(nh) + ' ' + plural(nh, 'athlete is', 'athletes are') + ' at high risk today' : 'No athletes are at high risk today'}</h1>
+        <p>${nk ? numWord(nk) + (nh ? ' more ' : ' ') + plural(nk, 'has', 'have') + ' a key alert for playing time or production. ' : ''}${ok.length} of ${snap.length} are available${ng ? ' and ' + numWord(ng).toLowerCase() + ' ' + plural(ng, 'is', 'are') + ' recovering on track' : ''}.</p></div>
       <section class="rep-sec" aria-label="High risk"><h2>${G('high', 12)}High risk</h2>${alerts || '<p class="rep-empty">No athletes are in the High band today.</p>'}</section>
+      <section class="rep-sec" aria-label="Key alerts"><h2>${G('mod', 12)}Key alerts</h2><p class="rep-note">A jump in playing time or a drop in production, in athletes outside the High band.</p>${keyCards || '<p class="rep-empty">No playing-time jumps or production drops today.</p>'}</section>
       <section class="rep-sec" aria-label="Recovering on track"><h2>${G('low', 12)}Recovering on track</h2>${heals || '<p class="rep-empty">No athletes are returning from injury right now.</p>'}</section>
       <div class="rep-cta"><a class="btn" href="#this-week">Open the in-depth report</a><a class="linkbtn" href="#try-it">Build your own scenario</a></div>`;
   }
@@ -453,7 +487,7 @@
         <div class="panel card"><h2>From data to a decision</h2>
           <ol class="method-list">
             <li><b>Her history.</b> Fixed factors from records and screening: prior injuries, surgery, a recent return to play, laxity, landing mechanics, hip strength.</li>
-            <li><b>Schedule and travel.</b> The week ahead: games, minutes, back-to-backs, load against her own 4-week average, nights away, time zones, altitude.</li>
+            <li><b>Schedule and travel.</b> The week ahead: games, minutes, minutes per game against her last 4 weeks, back-to-backs, load against her own 4-week average, nights away, time zones, altitude.</li>
             <li><b>Recovery.</b> Sleep hours, sleep quality and stress over the last 7 days.</li>
             <li><b>Body signals.</b> Soreness, fatigue, pain and jump height against her own baseline.</li>
             <li><b>Score, band and chance.</b> Points add up through the four stages. Moderate starts at ${D.BANDS.moderate} and High at ${D.BANDS.high}. A one-variable logistic fit turns the score into a weekly chance of a time-loss injury.</li>
@@ -465,6 +499,12 @@
             <li><b>Through recovery.</b> In the simulation, hotel nights and time zones lower sleep hours and sleep quality over the following days, and poor sleep raises soreness and fatigue. Those then score in their own stages.</li>
             <li><b>Why the points are small.</b> Research links travel to injury and to worse sleep on the road, but findings are mixed. For altitude the evidence covers fatigue and performance, and an injury link is unproven.</li>
             <li><b>Altitude in practice.</b> No current WNBA home arena sits above 1,200 m, so this factor mostly matters for overseas, neutral-site or training-camp locations.</li>
+          </ul></div>
+        <div class="panel card"><h2>Key indicators on the daily report</h2>
+          <ul class="method-list">
+            <li><b>Playing time.</b> Minutes per game ${Math.round(D.WBY.play.thr * 100)}% or more above her last 4 weeks. It adds ${D.WBY.play.pts} point to the score and shows as a high-risk indicator.</li>
+            <li><b>Production.</b> Scoring, shooting and rebounding against her own season, measured per minute so a change in minutes alone does not trip it. A clear drop in two of the three raises a key alert and adds no points.</li>
+            <li><b>Shot mix.</b> A share of shots from three that is ${Math.round(D.SHIFT * 100)} points above her season so far. It is a watch signal for possible contact avoidance and adds no points.</li>
           </ul></div>
         <div class="panel card"><h2>What is simulated</h2>
           <ul class="method-list">
@@ -485,7 +525,7 @@
           <ul class="method-list">
             <li><b>It ranks risk. It does not predict injuries.</b> Most High weeks pass without one, and some injuries arrive in Low weeks.</li>
             <li><b>One squad is a small sample.</b> Expect a verdict of useful, not useful or too early to tell.</li>
-            <li><b>Shot mix is an untested idea.</b> A move toward outside shots may signal contact avoidance. It is shown as a watch signal and adds no points until real data supports it.</li>
+            <li><b>Two signals sit outside the score.</b> A drop in production and a move toward outside shots are shown as alerts. They add no points until real data shows they come before injuries.</li>
             <li><b>Contact injuries are largely chance.</b> No monitoring data foresees a landing on another player&rsquo;s foot.</li>
           </ul></div>
       </div>
@@ -514,31 +554,43 @@
     $(sel).addEventListener('click', e => { const id = pickFrom(e); if (id) select(id, true); });
     $(sel).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const id = pickFrom(e); if (id) { e.preventDefault(); select(id, true); } } });
   }
-  $('#v-today').addEventListener('click', e => { const id = pickFrom(e); if (id) select(id, false); });
   $('#strip').addEventListener('pointermove', e => { const id = pickFrom(e); if (id) showTip(dotTip(id), e); else hideTip(); });
   $('#strip').addEventListener('pointerleave', hideTip);
   $('#detail').addEventListener('input', e => { if (e.target.matches('#wi-min, #wi-sleep, #wi-b2b')) readControls(); });
   $('#detail').addEventListener('click', e => {
     const g = e.target.closest('#wi-games button');
-    if (g) { S.games = +g.dataset.g; readControls(); return; }
+    if (g) { // keep minutes per game steady when a game is added or dropped
+      const x = S.snap.find(o => o.a.id === S.sel), sl = $('#wi-min'), per = S.games ? +sl.value / S.games : x.r.minutes / x.r.games;
+      S.games = +g.dataset.g; sl.value = Math.round(per * S.games); readControls(); return;
+    }
     if (e.target.closest('#wi-reset')) { S.what = null; renderDetail(); live(); }
   });
   document.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t.dataset.tip, e); else if (!e.target.closest || !e.target.closest('#strip, #trend')) hideTip(); });
 
   const TABS = ['today', 'this-week', 'try-it', 'back-test', 'method'];
   function route() {
-    const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
-    for (const k of TABS) { $('#v-' + k).classList.toggle('on', k === t); const a = document.querySelector(`nav.tabs a[data-tab="${k}"]`); if (k === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    const h = location.hash.slice(1), m = /^athlete-(\d+)$/.exec(h), ath = m && D.athletes.find(a => a.num === +m[1]);
+    const t = ath ? 'athlete' : TABS.includes(h) ? h : 'today';
+    if (ath && S.sel !== ath.id) { S.sel = ath.id; S.what = null; full(); }
+    // one detail panel, shown either beside the squad table or on its own as the athlete's report
+    const panel = $('#detail'), slot = t === 'athlete' ? $('#ath-slot') : $('.board');
+    if (panel.parentElement !== slot) slot.appendChild(panel);
+    for (const k of [...TABS, 'athlete']) $('#v-' + k).classList.toggle('on', k === t);
+    for (const k of TABS) { const a = document.querySelector(`nav.tabs a[data-tab="${k}"]`); if (k === t || (t === 'athlete' && k === 'this-week')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     document.body.classList.toggle('try', t === 'try-it');
-    if (t === 'this-week') { renderStrip(S.snap); renderTrend(); }
+    if (t === 'this-week') renderStrip(S.snap);
+    if (t === 'this-week' || t === 'athlete') renderTrend();
     scrollTo(0, 0);
   }
   addEventListener('hashchange', route);
 
   renderBacktest(); renderMethod(); renderSandbox(); full(); route();
-  let raf = 0, lastW = 0;
-  new ResizeObserver(() => {
-    const w = $('#strip').clientWidth; if (!w || w === lastW) return; lastW = w;
-    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { renderStrip(S.snap); renderTrend(); });
-  }).observe($('#strip'));
+  let raf = 0, lastW = 0, lastD = 0;
+  const ro = new ResizeObserver(() => {
+    const w = $('#strip').clientWidth, dw = $('#detail').clientWidth;
+    if ((!w || w === lastW) && (!dw || dw === lastD)) return;
+    lastW = w || lastW; lastD = dw || lastD;
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if ($('#strip').clientWidth) renderStrip(S.snap); renderTrend(); });
+  });
+  ro.observe($('#strip')); ro.observe($('#detail'));
 })();

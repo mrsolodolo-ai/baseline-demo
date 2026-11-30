@@ -49,6 +49,7 @@ const Demo = (() => {
     { id: 'minutes', scope: 'Schedule and travel', pts: 1, thr: 100, ev: 'Moderate', name: '100 or more minutes in 7 days', aff: [.25, .25, .25, .25] },
     { id: 'b2b', scope: 'Schedule and travel', pts: 1, thr: 1, ev: 'Moderate', name: 'Back-to-back games', aff: [.25, .25, .4, .1] },
     { id: 'load', scope: 'Schedule and travel', pts: 2, thr: 20, ev: 'Moderate, contested', name: 'Load up 20% or more on the 4-week average', aff: [.1, .2, .45, .25] },
+    { id: 'play', scope: 'Schedule and travel', pts: 1, thr: 0.15, ev: 'Moderate, contested', name: 'Minutes per game up 15% or more on her last 4 weeks', aff: [.15, .25, .4, .2] },
     { id: 'tz', scope: 'Schedule and travel', pts: 1, thr: 2, ev: 'Weak to moderate', name: '2 or more time zones crossed', aff: [.25, .25, .4, .1] },
     { id: 'away', scope: 'Schedule and travel', pts: 1, thr: 4, ev: 'Weak to moderate', name: '4 or more nights away from home', aff: [.25, .25, .4, .1] },
     { id: 'alt', scope: 'Schedule and travel', pts: 1, ev: 'Limited: affects fatigue, injury link unproven', name: 'Game at altitude (above 1,200 m)', aff: [.15, .2, .55, .1] },
@@ -100,6 +101,7 @@ const Demo = (() => {
       case 'games': return wk.games + (wk.games === 1 ? ' game' : ' games') + ' in 7 days' + (wk.roadGames ? ', ' + wk.roadGames + ' away' : '');
       case 'minutes': return wk.minutes + ' minutes planned';
       case 'b2b': return 'Back-to-back games';
+      case 'play': if (!wk.minAvg4) return 'Minutes per game: too early in the season to compare'; { const p = Math.round(wk.minUp * 100); return 'Minutes per game ' + (p === 0 ? 'level with' : (p > 0 ? 'up ' : 'down ') + Math.abs(p) + '% on') + ' her last 4 weeks'; }
       case 'load': return 'Load ' + (wk.load >= 0 ? 'up ' : 'down ') + Math.abs(wk.load) + '% on her 4-week average';
       case 'tz': return wk.tz + (wk.tz === 1 ? ' time zone' : ' time zones') + ' crossed';
       case 'away': return wk.nightsAway ? wk.nightsAway + (wk.nightsAway === 1 ? ' night' : ' nights') + ' away from home' : 'Home all week';
@@ -125,6 +127,7 @@ const Demo = (() => {
     add('minutes', wk.minutes >= WBY.minutes.thr ? WBY.minutes.pts : 0);
     add('b2b', wk.b2b >= WBY.b2b.thr ? WBY.b2b.pts : 0);
     add('load', wk.load >= WBY.load.thr ? WBY.load.pts : 0);
+    add('play', (wk.minUp || 0) >= WBY.play.thr ? WBY.play.pts : 0);
     add('tz', wk.tz >= WBY.tz.thr ? WBY.tz.pts : 0);
     add('away', wk.nightsAway >= WBY.away.thr ? WBY.away.pts : 0);
     add('alt', wk.alt ? WBY.alt.pts : 0);
@@ -175,6 +178,7 @@ const Demo = (() => {
     for (let s = 0; s < SEASONS.length; s++) {
       let hist = [a.mpg * 1.6, a.mpg * 1.8, a.mpg * 2.0, a.mpg * 2.1]; // offseason training load, lower than in season
       let prev = { minutes: a.mpg * 2, load: 0, sleep: a.sleepMean };
+      const mh = []; // minutes per game in the weeks she has played this season
       if (outLeft > 0) { outLeft = 0; carryRtp = true; }
       if (carryRtp) { rtp = 0; carryRtp = false; } else if (rtp !== null && s > 0) rtp = null;
       for (let w = 1; w <= WEEKS; w++) {
@@ -199,6 +203,9 @@ const Demo = (() => {
         const loadNow = minutes + 25 + norm(0, 6);
         const avg4 = hist.reduce((x, y) => x + y, 0) / hist.length;
         const load = Math.round((loadNow - avg4) / avg4 * 100);
+        const lastM = mh.slice(-4), minAvg4 = lastM.length >= 2 ? lastM.reduce((x, y) => x + y, 0) / lastM.length : null;
+        const minUp = minAvg4 ? (minutes / games - minAvg4) / minAvg4 : 0;
+        mh.push(minutes / games);
         // last 7 days wellness, shaped by the previous week
         const sleep = Math.round(clamp(a.sleepMean - (prev.tz || 0) * 0.1 - (prev.nightsAway || 0) * 0.07 - (prev.b2b ? 0.2 : 0) + norm(0, 0.36), 5.2, 9) * 10) / 10;
         const sleepQ = Math.round(clamp(3.7 + (sleep - 7.3) * 0.7 - (prev.nightsAway || 0) * 0.13 - (prev.alt ? 0.3 : 0) + norm(0, 0.6), 1, 5));
@@ -209,7 +216,7 @@ const Demo = (() => {
         const pain = Math.round(clamp(norm(1.1, 1.25) + (rtp !== null && rtp <= 4 ? 1.4 : 0) + (soreness - 2.5) * 0.5, 0, 9));
         const cmj = Math.round(clamp(-3.2 * (strain - 1.1) + norm(0, 3.2), -22, 9));
         const tl12 = injuries.filter(x => abs - x > 0 && abs - x <= 52).length;
-        Object.assign(rec, { games, roadGames, nightsAway, alt, awayPrev: prev.nightsAway || 0, minutes, b2b, tz, load, sleep, sleepQ, soreness, fatigue, stress: Math.round(stress * 10) / 10, pain, cmj, rtp, tl12 });
+        Object.assign(rec, { games, roadGames, nightsAway, alt, awayPrev: prev.nightsAway || 0, minutes, minAvg4, minUp, b2b, tz, load, sleep, sleepQ, soreness, fatigue, stress: Math.round(stress * 10) / 10, pain, cmj, rtp, tl12 });
         // hidden process that decides who gets hurt. Deliberately not the same as the score.
         const logit = TRUE_INTERCEPT + a.frailty + norm(0, NOISE) + EFFECT * (
           0.2 * Math.min(tl12, 3) + 0.22 * a.acl + 0.15 * a.ankleHx + 0.08 * a.surgery + 0.1 * a.laxity + 0.18 * a.landing + 0.15 * a.hip + 0.1 * a.noOff + 0.15 * (a.leaf === true)
@@ -292,7 +299,7 @@ const Demo = (() => {
     a.box = { ppg, fga: ppg / 1.2, rpg: a.mpg * (g ? 0.11 : c ? 0.27 : 0.2) * clamp(n2(1, 0.12), 0.7, 1.3),
       fg: clamp(n2(g ? 0.42 : c ? 0.52 : 0.45, 0.025), 0.36, 0.6), share3: clamp(n2(g ? 0.42 : c ? 0.1 : 0.32, 0.07), 0.02, 0.6) };
     for (let s = 0; s < SEASONS.length; s++) {
-      const sum = { n: 0, ppg: 0, rpg: 0, fg: 0, fga: 0, tpa: 0 };
+      const sum = { n: 0, ppg: 0, rpg: 0, fg: 0, fga: 0, tpa: 0, mpg: 0 };
       for (const r of byAthlete[a.id][s]) {
         if (r.status !== 'ok') continue;
         // in the simulation, pain, soreness and a recent return push shots outward and cut rebounding
@@ -301,17 +308,80 @@ const Demo = (() => {
         const fga = a.box.fga * mins * clamp(n2(1, 0.12), 0.6, 1.4);
         const share3 = clamp(a.box.share3 + guard + n2(0, 0.045), 0, 0.85);
         const fg = clamp(a.box.fg - guard * 0.15 + n2(0, 0.035), 0.25, 0.7);
-        const now = { ppg: a.box.ppg * (fga / a.box.fga) * (fg / a.box.fg) * clamp(n2(1, 0.07), 0.8, 1.2), rpg: a.box.rpg * mins * (1 - guard * 0.8) * clamp(n2(1, 0.15), 0.6, 1.4), fg, fga, tpa: fga * share3, share3 };
+        const now = { mpg: r.minutes / r.games, ppg: a.box.ppg * (fga / a.box.fga) * (fg / a.box.fg) * (1 - guard * 1.2) * clamp(n2(1, 0.07), 0.8, 1.2), rpg: a.box.rpg * mins * (1 - guard * 0.8) * clamp(n2(1, 0.15), 0.6, 1.4), fg, fga, tpa: fga * share3, share3 };
         const prior3 = sum.fga ? sum.tpa / sum.fga : null;
-        sum.n++; for (const k of ['ppg', 'rpg', 'fg', 'fga', 'tpa']) sum[k] += now[k];
+        // production against her own season so far, per minute so that a change in minutes alone does not trip it
+        r.prod = null; r.drop = null;
+        if (sum.n >= 3) {
+          const pts = 1 - (now.ppg / now.mpg) / (sum.ppg / sum.mpg), reb = 1 - (now.rpg / now.mpg) / (sum.rpg / sum.mpg), fgd = sum.fg / sum.n - fg;
+          r.prod = { pts, reb, fg: fgd };
+          if ((pts >= 0.2) + (fgd >= 0.04) + (reb >= 0.25) >= 2) r.drop = r.prod;
+        }
+        sum.n++; for (const k of ['ppg', 'rpg', 'fg', 'fga', 'tpa', 'mpg']) sum[k] += now[k];
         r.box = now;
-        r.boxSeason = { ppg: sum.ppg / sum.n, rpg: sum.rpg / sum.n, fg: sum.fg / sum.n, fga: sum.fga / sum.n, tpa: sum.tpa / sum.n, share3: sum.tpa / sum.fga, weeks: sum.n };
+        r.boxSeason = { mpg: sum.mpg / sum.n, ppg: sum.ppg / sum.n, rpg: sum.rpg / sum.n, fg: sum.fg / sum.n, fga: sum.fga / sum.n, tpa: sum.tpa / sum.n, share3: sum.tpa / sum.fga, weeks: sum.n };
         r.shotShift = sum.n > 3 && prior3 !== null && share3 - prior3 >= SHIFT ? share3 - prior3 : 0;
         r.prior3 = prior3;
       }
     }
   }
 
-  return { SHIFT, SEED, athletes, byAthlete, rows, W, WBY, STAGES, ADVICE, TYPES, SEASONS, WEEKS, BANDS, bandOf, phaseOf, score, driverText, chanceOf, calib, backtest, clamp };
+  /* ---------- tailored summary and options for one athlete in one week ---------- */
+  const INJ = { 'Ankle': 'an ankle injury', 'Knee': 'a knee injury', 'Muscle strain': 'a muscle strain', 'Foot and bone stress': 'a foot injury' };
+  const WHERE = { 'Ankle': 'to the ankle', 'Knee': 'to the knee', 'Muscle strain': 'muscle strains', 'Foot and bone stress': 'to the foot' };
+  const FOCUS = { 'Ankle': 'balance and ankle stability work', 'Knee': 'landing mechanics and hip strength', 'Muscle strain': 'sprint and eccentric strength work, built up gradually', 'Foot and bone stress': 'a review of energy intake, footwear and jump volume' };
+  const RTPCARE = { 'Ankle': 'brace or tape the ankle for every session', 'Knee': 'check the knee for swelling after each game', 'Muscle strain': 'hold full sprints until strength matches the other side', 'Foot and bone stress': 'limit jump volume in practice' };
+  const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+  const low1 = t => t.charAt(0).toLowerCase() + t.slice(1);
+  const pc = v => Math.round(v * 100) + '%';
+  function recentInjuries(a, wk) { // time-loss injuries in the 12 months before this week, newest first
+    if (wk.s === undefined) return [];
+    const now = wk.s * 52 + wk.week, out = [];
+    for (let s = 0; s <= wk.s; s++) for (const r of byAthlete[a.id][s]) if (r.injured) { const t = s * 52 + r.week; if (t < now && now - t <= 52) out.push(r); }
+    return out.reverse();
+  }
+  function advise(a, wk, sc) {
+    const by = Object.fromEntries(sc.drivers.map(d => [d.id, d])), hist = recentInjuries(a, wk), last = hist[0], opts = [];
+    const add = (id, text) => opts.push({ id, text });
+    const perGame = wk.games ? Math.round(wk.minutes / wk.games) : 0;
+    const nights = wk.nightsAway + (wk.nightsAway === 1 ? ' night' : ' nights');
+    const and = p => p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0];
+    const cap = wk.minAvg4 ? Math.round(wk.minAvg4 * 1.1) : perGame;
+    if (by.rtp) add('rtp', (by.play ? `Hold her return at about ${cap} minutes a game this week, down from the ${perGame} planned, and ` : `Keep her on the return plan${perGame ? ' at about ' + perGame + ' minutes a game' : ''} and `) + (last ? RTPCARE[last.injType] : 'hold off any jump in minutes') + '.');
+    if (by.pain) add('pain', `Assess the painful site before her next session. She reported pain at ${wk.pain} out of 10.`);
+    if (by.play && !by.rtp) add('play', `Cap her near ${cap} minutes a game this week. The plan has her at ${perGame}, up ${Math.round(wk.minUp * 100)}% on her last 4 weeks.`);
+    if (wk.drop) add('drop', `Check for a physical cause before the dip is put down to form. She is ${and([wk.drop.pts >= 0.2 ? `scoring ${Math.round(wk.drop.pts * 100)}% less per minute` : '', wk.drop.fg >= 0.04 ? `shooting ${Math.round(wk.drop.fg * 100)} points lower` : '', wk.drop.reb >= 0.25 ? `rebounding ${Math.round(wk.drop.reb * 100)}% less per minute` : ''].filter(Boolean))} than her season so far.`);
+    if (by.load && !by.play) {
+      const avg4 = (wk.minutes + 25) / Math.max(0.2, 1 + wk.load / 100), cut = Math.round(wk.minutes - (avg4 * 1.1 - 25));
+      add('load', cut > 0 && cut <= wk.minutes * 0.35 ? `Take about ${cut} minutes off her week. Load is up ${wk.load}% on her 4-week average and that brings it back to 10%.`
+        : `Trim her practice load this week as well as her minutes. Load is up ${wk.load}% on her 4-week average, more than game minutes alone can absorb.`);
+    }
+    if (by.b2b) add('b2b', `Decide now which night of the back-to-back she plays reduced minutes.` + (wk.roadGames ? ` ${wk.roadGames} of her ${wk.games} games are away.` : ''));
+    if (by.minutes) add('minutes', `Cap her near ${Math.floor(99 / wk.games)} minutes a game. ${wk.minutes} are planned across ${wk.games} games, and the cap keeps the week under 100.`);
+    if (by.games && !by.b2b) add('games', `Make the day after the second game a recovery day. She has ${wk.games} games in 7 days.`);
+    if (by.away || by.tz) add('travel', `Fix her bedtime for the trip and give her a later start after travel days. She has ${nights} away${wk.tz ? ' across ' + wk.tz + (wk.tz === 1 ? ' time zone' : ' time zones') : ''}.`);
+    if (by.alt) add('alt', ADVICE.alt);
+    if (by.sleep || by.sleepQ) add('sleep', `Find out what is disturbing her sleep and keep early slots off her schedule. She is averaging ${(+wk.sleep).toFixed(1)} hours at quality ${wk.sleepQ} out of 5.`);
+    if (by.cmj) add('cmj', `Retest her jump before the next heavy session. It is down ${Math.abs(wk.cmj)}% on baseline.`);
+    if (by.soreness || by.fatigue) add('soreness', `Swap one high-intensity session for recovery work. Soreness is ${(+wk.soreness).toFixed(1)} and fatigue ${(+wk.fatigue).toFixed(1)} out of 5.`);
+    if (by.stress) add('stress', `Check in privately and lighten a non-game day. Her stress is at ${(+wk.stress).toFixed(1)} out of 5.`);
+    if (wk.shotShift) add('shot', `Ask whether she is protecting something. ${pc(wk.box.share3)} of her shots came from three, up from ${pc(wk.prior3)}.`);
+    if (by.tl12) {
+      const count = {}; hist.forEach(r => { count[r.injType] = (count[r.injType] || 0) + 1; });
+      const top = Object.keys(count).sort((p, q) => count[q] - count[p])[0];
+      if (!top) add('tl12', ADVICE.tl12);
+      else { const focus = count[top] > 1 ? top : last.injType; add('tl12', `Make ${FOCUS[focus]} a fixed part of her week. She has had ${wk.tl12} time-loss ${wk.tl12 === 1 ? 'injury' : 'injuries'} in 12 months, ` + (count[top] > 1 ? `${count[top]} of them ${WHERE[top]}.` : `the latest ${last.injType === 'Muscle strain' ? 'a muscle strain' : WHERE[last.injType]}.`)); }
+    }
+    for (const id of ['acl', 'landing', 'hip', 'ankleHx', 'laxity', 'surgery', 'leaf', 'noOff', 'phase']) if (by[id]) add(id, ADVICE[id]);
+    // one-line summary: where she is coming from, then what this week adds
+    let from;
+    if (by.rtp) from = (wk.rtp === 0 ? 'Returning this week' : `Back ${wk.rtp} ${wk.rtp === 1 ? 'week' : 'weeks'}`) + (last ? ' from ' + INJ[last.injType] : '') + (wk.tl12 > 1 && ORD[wk.tl12] ? `, her ${ORD[wk.tl12]} time-loss injury in 12 months` : '');
+    else if (by.tl12) from = driverText('tl12', a, wk);
+    else { const h = sc.drivers.find(x => x.scope === 'Her history'); from = h ? h.text : 'No injury history flagged'; }
+    const week = sc.drivers.filter(x => x.scope !== 'Her history').slice(0, 2).map(x => low1(x.text));
+    return { summary: from + '. ' + (week.length ? 'This week: ' + week.join('; ') + '.' : 'Nothing else is flagged this week.'), options: opts };
+  }
+
+  return { advise, SHIFT, SEED, athletes, byAthlete, rows, W, WBY, STAGES, ADVICE, TYPES, SEASONS, WEEKS, BANDS, bandOf, phaseOf, score, driverText, chanceOf, calib, backtest, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = Demo;
