@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baseline Injury Risk Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one horizontal "baseline" carries the whole squad as jersey dots; everything below explains one dot. */
+:root {
+  color-scheme: light;
+  --plane: #edf1f0;
+  --surface: #ffffff;
+  --sunken: #f4f7f6;
+  --ink: #10242a;
+  --ink-2: #53666b;
+  --ink-3: #8a9a9e;
+  --line: #dde5e3;
+  --axis: #b9c6c5;
+  --accent: #0d6e78;
+  --accent-wash: rgba(13, 110, 120, 0.10);
+  --good: #0aac23;
+  --warn: #e09b00;
+  --crit: #dc3c3d;
+  --good-wash: rgba(10, 172, 35, 0.07);
+  --warn-wash: rgba(224, 155, 0, 0.10);
+  --crit-wash: rgba(220, 60, 61, 0.09);
+  --shadow: 0 1px 2px rgba(16, 36, 42, 0.06), 0 8px 24px rgba(16, 36, 42, 0.06);
+  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --plane: #0a1315; --surface: #132024; --sunken: #0f1a1d; --ink: #e9f0ef; --ink-2: #a0b2b5; --ink-3: #6f8387;
+    --line: #243338; --axis: #3d5055; --accent: #58bac4; --accent-wash: rgba(88, 186, 196, 0.14);
+    --good: #0aac23; --warn: #fbb315; --crit: #e5595a;
+    --good-wash: rgba(10, 172, 35, 0.10); --warn-wash: rgba(251, 179, 21, 0.10); --crit-wash: rgba(229, 89, 90, 0.13);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --plane: #0a1315; --surface: #132024; --sunken: #0f1a1d; --ink: #e9f0ef; --ink-2: #a0b2b5; --ink-3: #6f8387;
+  --line: #243338; --axis: #3d5055; --accent: #58bac4; --accent-wash: rgba(88, 186, 196, 0.14);
+  --good: #0aac23; --warn: #fbb315; --crit: #e5595a;
+  --good-wash: rgba(10, 172, 35, 0.10); --warn-wash: rgba(251, 179, 21, 0.10); --crit-wash: rgba(229, 89, 90, 0.13);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--plane); color: var(--ink);
+  font: 400 16px/1.5 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+h2, h3 { text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 56px; display: flex; flex-direction: column; gap: 20px; }
+
+/* ---------- header ---------- */
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; }
+.brand { display: flex; flex-direction: column; gap: 2px; margin-right: auto; }
+.brand-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.wordmark { font: 700 34px/1 var(--font-display); letter-spacing: 0.01em; padding-bottom: 5px; border-bottom: 4px solid var(--ink); }
+.brand-sub { color: var(--ink-2); font-size: 15px; }
+.sim { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink); background: var(--warn-wash); border: 1px solid var(--warn); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+nav.tabs { display: flex; max-width: 100%; overflow-x: auto; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+nav.tabs a { text-decoration: none; color: var(--ink-2); font-weight: 500; font-size: 15px; padding: 6px 14px; border-radius: 7px; white-space: nowrap; }
+nav.tabs a:hover { color: var(--ink); background: var(--sunken); }
+nav.tabs a[aria-current="page"] { background: var(--ink); color: var(--surface); }
+
+.view { display: none; flex-direction: column; gap: 20px; }
+.view.on { display: flex; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+
+/* ---------- this week: lead + strip ---------- */
+.lead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.lead-text { flex: 1 1 420px; min-width: 0; }
+.lead-text h1 { font: 600 30px/1.15 var(--font-display); letter-spacing: 0.005em; text-wrap: balance; }
+.lead-text p { color: var(--ink-2); margin-top: 4px; max-width: 70ch; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; display: grid; place-items: center; }
+.stepper button:hover:not(:disabled) { border-color: var(--ink-3); }
+.stepper button:disabled { opacity: 0.35; cursor: default; }
+.stepper .wk { min-width: 150px; text-align: center; line-height: 1.2; }
+.stepper .wk b { font: 600 22px/1.1 var(--font-display); display: block; }
+.stepper .wk span { font-size: 13px; color: var(--ink-2); }
+
+.strip-panel { padding: 16px 18px 10px; box-shadow: var(--shadow); }
+.strip-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin-bottom: 6px; }
+.strip-head h2 { font: 600 16px/1.3 var(--font-body); }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); font-size: 13px; }
+.keys span { display: inline-flex; align-items: center; gap: 6px; }
+#strip { width: 100%; }
+#strip svg { display: block; overflow: visible; }
+.dot { cursor: pointer; }
+.dot .shape { fill: var(--surface); stroke-width: 3; }
+.dot text { font: 600 16px/1 var(--font-display); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.dot.low .shape { stroke: var(--good); } .dot.mod .shape { stroke: var(--warn); } .dot.high .shape { stroke: var(--crit); }
+.dot.out .shape { stroke: var(--ink-3); stroke-dasharray: 3 3; } .dot.out text { fill: var(--ink-2); }
+.dot.sel .shape { fill: var(--ink); stroke: var(--ink); } .dot.sel text { fill: var(--surface); }
+.dot:focus-visible { outline: none; } .dot:focus-visible .shape { stroke-width: 5; }
+.dot:hover .shape { stroke-width: 4.5; }
+.zone-label { font: 500 13px var(--font-body); fill: var(--ink-2); }
+.tick { font: 400 12px var(--font-body); fill: var(--ink-2); font-variant-numeric: tabular-nums; text-anchor: middle; }
+
+/* ---------- board ---------- */
+.board { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1020px) { .board { grid-template-columns: minmax(0, 1fr); } }
+.list { overflow: hidden; }
+.list-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+.roster th { text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-2); padding: 12px 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.roster td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 15px; }
+.roster tr:last-child td { border-bottom: 0; }
+.roster th:first-child, .roster td:first-child { padding-left: 16px; }
+.roster tbody tr { cursor: pointer; }
+.roster tbody tr:hover { background: var(--sunken); }
+.roster tbody tr.sel { background: var(--accent-wash); box-shadow: inset 4px 0 0 var(--ink); }
+.roster tbody tr.is-out { color: var(--ink-2); }
+.who { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.jersey { font: 600 20px/1 var(--font-display); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--sunken); border: 1px solid var(--line); flex: none; }
+.jersey.client { border-radius: 8px; }
+.who small { display: block; color: var(--ink-2); font-size: 12.5px; line-height: 1.2; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.pill.low { background: var(--good-wash); } .pill.mod { background: var(--warn-wash); } .pill.high { background: var(--crit-wash); }
+.pill.out { background: var(--sunken); color: var(--ink-2); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scorecell { display: flex; align-items: center; gap: 8px; }
+.scorecell b { font: 600 20px/1 var(--font-display); width: 22px; text-align: right; }
+.meter { width: 52px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; flex: none; }
+.meter i { display: block; height: 100%; border-radius: 3px; }
+.meter i.low { background: var(--good); } .meter i.mod { background: var(--warn); } .meter i.high { background: var(--crit); }
+.delta { color: var(--ink-2); font-size: 14px; }
+@media (max-width: 760px) { .c-spark { display: none; } }
+@media (max-width: 520px) { .c-delta, .meter { display: none; } .roster td, .roster th { padding-left: 6px; padding-right: 6px; } .roster th:first-child, .roster td:first-child { padding-left: 10px; } .who { gap: 8px; } .wrap { padding: 16px 16px 40px; } }
+
+/* ---------- detail ---------- */
+.detail { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 18px; box-shadow: var(--shadow); }
+.d-head { display: flex; gap: 14px; align-items: center; }
+.d-num { font: 700 56px/0.9 var(--font-display); min-width: 58px; }
+.d-id { flex: 1; min-width: 0; }
+.d-id h2 { font: 600 22px/1.2 var(--font-display); }
+.d-id p { color: var(--ink-2); font-size: 14px; }
+.d-sum { font-size: 16px; }
+.d-sum b { font-weight: 600; }
+.sec h3 { font: 600 15px/1.3 var(--font-body); margin-bottom: 8px; }
+.sec .hint { color: var(--ink-2); font-size: 13.5px; margin: -4px 0 8px; }
+.story { font-size: 15px; margin-bottom: 12px; max-width: 62ch; }
+.chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.stg { position: relative; padding: 0 0 14px 40px; }
+.stg:last-child { padding-bottom: 0; }
+.stg::before { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 2px; background: var(--line); }
+.stg:last-child::before { display: none; }
+.stg-n { position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font: 600 15px/1 var(--font-display); background: var(--surface); }
+.stg.zero .stg-n { border-color: var(--axis); color: var(--ink-2); }
+.stg-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 26px; }
+.stg-h b { font-weight: 600; font-size: 15px; }
+.stg-sub { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.stg.zero .stg-sub { font-weight: 400; color: var(--ink-2); }
+.stg-run { margin-left: auto; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.facts { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.facts li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14.5px; color: var(--ink-2); }
+.facts li.on { color: var(--ink); }
+.facts li b { flex: none; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; background: var(--accent-wash); border-radius: 6px; padding: 0 7px; }
+.types { display: flex; flex-direction: column; gap: 6px; }
+.typ { display: grid; grid-template-columns: 150px minmax(0, 1fr) 40px; gap: 10px; align-items: center; font-size: 14.5px; }
+.typ .track { height: 8px; }
+.typ .track i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--ink-3); }
+.typ.top .track i { background: var(--accent); }
+.typ .v { text-align: right; font-variant-numeric: tabular-nums; }
+#trend svg { display: block; overflow: visible; }
+.whatif { background: var(--sunken); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.wi-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.wi-head h3 { margin: 0; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 500; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+.linkbtn:disabled { color: var(--ink-3); text-decoration: none; cursor: default; }
+.ctl { display: grid; grid-template-columns: 150px minmax(0, 1fr) 64px; gap: 12px; align-items: center; font-size: 14.5px; }
+.ctl output { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.seg { justify-self: start; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 4px 13px; cursor: pointer; font-variant-numeric: tabular-nums; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+.wi-result { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; border-top: 1px solid var(--line); padding-top: 10px; font-size: 15px; }
+.wi-result .big { font: 600 26px/1 var(--font-display); }
+.wi-result .muted { color: var(--ink-2); }
+.options { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.fine { color: var(--ink-2); font-size: 13px; }
+@media (max-width: 520px) { .ctl { grid-template-columns: 1fr 64px; row-gap: 4px; } .ctl label, .ctl > span:first-child, .ctl > .seg { grid-column: 1 / -1; } .ctl > span:last-child:empty { display: none; } .typ { grid-template-columns: 120px minmax(0, 1fr) 40px; } }
+
+/* ---------- today ---------- */
+#v-today { max-width: 860px; gap: 26px; }
+.rep-date { font-size: 14px; margin-bottom: 6px; }
+#v-today .prose h1 { font-size: 38px; line-height: 1.08; }
+#v-today .prose > p:last-child { font-size: 17px; margin-top: 8px; }
+.rep-sec { display: flex; flex-direction: column; gap: 10px; }
+.rep-sec h2 { display: flex; align-items: center; gap: 8px; font: 600 17px/1.3 var(--font-body); }
+.rep-empty { color: var(--ink-2); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; }
+.rcard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left-width: 5px; border-radius: 12px; padding: 14px 16px; text-decoration: none; color: inherit; }
+.rcard.alert { border-left-color: var(--crit); } .rcard.heal { border-left-color: var(--good); }
+.rcard:hover { box-shadow: var(--shadow); }
+.rc-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rc-main b { font-weight: 600; }
+.rc-main > span { color: var(--ink-2); font-size: 14.5px; }
+.rc-main .rc-do { color: var(--ink); }
+.rc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.rep-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.btn { display: inline-block; background: var(--ink); color: var(--surface); text-decoration: none; font-weight: 600; padding: 11px 20px; border-radius: 10px; }
+.btn:hover { background: var(--accent); }
+@media (max-width: 560px) { #v-today .prose h1 { font-size: 30px; } .rcard { grid-template-columns: auto minmax(0, 1fr); } .rc-side { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; } }
+.court td:first-child { padding-right: 16px; }
+.watch { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; background: var(--warn-wash); border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 14.5px; }
+.watch svg { flex: none; margin-top: 5px; }
+.watch b { font-weight: 600; }
+
+/* ---------- try it ---------- */
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.presets button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 500; font-size: 14.5px; }
+.presets button:hover { border-color: var(--ink-3); }
+.presets button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.sandbox { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.sb-controls { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sb-group { margin: 0; padding: 14px 18px 16px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.sb-group legend { float: left; width: 100%; padding: 0; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
+.sb-group legend .stg-n { position: static; flex: none; }
+.sb-group > .fine { clear: both; margin-top: -4px; }
+.sb-rows { display: flex; flex-direction: column; gap: 10px; }
+.sb-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 16px; font-size: 14.5px; }
+.sb-group .ctl { grid-template-columns: 190px minmax(0, 1fr) 60px; }
+.sb-group .ctl.wide { grid-template-columns: 190px minmax(0, 1fr); }
+.seg button:disabled { color: var(--ink-3); cursor: default; }
+select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; justify-self: start; }
+.sb-result { position: sticky; top: 16px; }
+.sb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.sb-score b { font: 700 64px/0.9 var(--font-display); display: block; }
+.sb-score span, .sb-chance span { color: var(--ink-2); font-size: 13.5px; display: block; }
+.sb-chance { flex: 1 1 180px; }
+.sb-chance b { font: 600 30px/1.1 var(--font-display); display: block; }
+.zonebar { position: relative; display: flex; height: 14px; border-bottom: 3px solid var(--ink); margin-top: 14px; }
+.zonebar .z { display: block; height: 100%; }
+.z.low { background: color-mix(in srgb, var(--good) 30%, var(--surface)); } .z.mod { background: color-mix(in srgb, var(--warn) 38%, var(--surface)); } .z.high { background: color-mix(in srgb, var(--crit) 32%, var(--surface)); }
+.zlabels { position: relative; height: 18px; margin-top: 5px; font-size: 12.5px; color: var(--ink-2); }
+.zlabels span { position: absolute; top: 0; white-space: nowrap; }
+.zmark { position: absolute; bottom: -3px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--surface); border: 4px solid var(--ink); transition: left 0.18s ease-out; }
+.zmark.low { border-color: var(--good); } .zmark.mod { border-color: var(--warn); } .zmark.high { border-color: var(--crit); }
+#sb-bar { display: none; }
+@media (max-width: 1020px) {
+  .sandbox { grid-template-columns: minmax(0, 1fr); }
+  .sb-result { position: static; order: 2; }
+  body.try #sb-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; align-items: center; justify-content: center; gap: 16px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(16, 36, 42, 0.10); font-size: 14.5px; }
+  body.try #sb-bar b { font: 600 22px/1 var(--font-display); }
+  body.try .wrap { padding-bottom: 84px; }
+}
+@media (max-width: 520px) { .sb-group .ctl, .sb-group .ctl.wide { grid-template-columns: 1fr 60px; } .sb-group .ctl.wide > * { grid-column: 1 / -1; } }
+
+/* ---------- back-test and method ---------- */
+.prose { max-width: 72ch; }
+.prose h1 { font: 600 30px/1.15 var(--font-display); margin-bottom: 6px; }
+.prose p { color: var(--ink-2); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 20px; }
+.card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.card h2 { font: 600 17px/1.3 var(--font-body); }
+.card p { color: var(--ink-2); font-size: 14.5px; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.fig { padding: 14px 16px; }
+.fig b { font: 600 34px/1 var(--font-display); display: block; }
+.fig span { color: var(--ink-2); font-size: 14px; }
+.hb { display: flex; flex-direction: column; gap: 12px; position: relative; }
+.hb-row { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 14.5px; }
+.hb-row small { display: block; color: var(--ink-2); font-size: 12.5px; }
+.hb-track { position: relative; height: 18px; margin-right: 56px; }
+.hb-bar { position: absolute; left: 0; top: 1px; height: 16px; border-radius: 0 4px 4px 0; min-width: 2px; }
+.hb-val { position: absolute; top: -2px; font-weight: 600; font-variant-numeric: tabular-nums; padding-left: 8px; white-space: nowrap; }
+.hb-ref { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px solid var(--ink); }
+.hb-refnote { color: var(--ink-2); font-size: 13px; }
+@media (max-width: 520px) { .hb-row { grid-template-columns: 1fr; gap: 4px; } }
+.plain th { text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-2); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+.plain td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; vertical-align: top; }
+.plain td.n, .plain th.n { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; }
+.plain tr:last-child td { border-bottom: 0; }
+.plain td.n:not(:last-child), .plain th.n:not(:last-child) { padding-right: 28px; }
+.scroll-x { overflow-x: auto; }
+.note { background: var(--warn-wash); border: 1px solid var(--warn); border-radius: 12px; padding: 14px 16px; color: var(--ink); font-size: 15px; max-width: 90ch; }
+.note b { font-weight: 600; }
+.method-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); font-size: 15px; max-width: 72ch; }
+.method-list b { color: var(--ink); font-weight: 600; }
+
+/* ---------- tooltip ---------- */
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ink); color: var(--surface); padding: 8px 11px; border-radius: 8px; font-size: 13.5px; line-height: 1.35; max-width: 260px; opacity: 0; transition: opacity 0.08s; }
+#tip.on { opacity: 1; }
+#tip b { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+footer { color: var(--ink-2); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-row">
+        <span class="wordmark">Baseline</span>
+        <span class="sim"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5 9.8 9.5H0.2Z" fill="var(--warn)"/></svg>Simulated data</span>
+      </div>
+      <span class="brand-sub">Injury risk demo for a professional women&rsquo;s basketball squad</span>
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <a href="#today" data-tab="today">Today</a>
+      <a href="#this-week" data-tab="this-week">In-depth report</a>
+      <a href="#try-it" data-tab="try-it">Try it</a>
+      <a href="#back-test" data-tab="back-test">Back-test</a>
+      <a href="#method" data-tab="method">Method</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="view" id="v-today" aria-label="Daily report"></section>
+    <section class="view" id="v-this-week" aria-label="In-depth report">
+      <div class="lead">
+        <div class="lead-text">
+          <h1 id="lead-h"></h1>
+          <p id="lead-p"></p>
+        </div>
+        <div class="stepper" role="group" aria-label="Week">
+          <button id="wk-prev" aria-label="Previous week"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="wk"><b id="wk-label"></b><span id="wk-sub"></span></div>
+          <button id="wk-next" aria-label="Next week"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m5 2 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+
+      <div class="panel strip-panel">
+        <div class="strip-head">
+          <h2>The squad on the baseline</h2>
+          <div class="keys">
+            <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--ink-2)" stroke-width="2"/></svg>Team roster</span>
+            <span><svg width="14" height="14" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="3" fill="none" stroke="var(--ink-2)" stroke-width="2"/></svg>Outside client</span>
+            <span>Number is the jersey. Position along the line is this week&rsquo;s risk score.</span>
+          </div>
+        </div>
+        <div id="strip"></div>
+      </div>
+
+      <div class="board">
+        <div class="panel list">
+          <div class="list-scroll">
+            <table class="roster" id="roster"></table>
+          </div>
+        </div>
+        <div class="panel detail" id="detail" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-try-it" aria-label="Try it"></section>
+    <section class="view" id="v-back-test" aria-label="Back-test"></section>
+    <section class="view" id="v-method" aria-label="Method"></section>
+  </main>
+
+  <footer>Every athlete, week and injury on this page is computer-generated. No real player or team data is shown.</footer>
+</div>
+<div id="sb-bar" aria-hidden="true"></div>
+<div id="tip" role="status"></div>
+
+<script>
+/* Baseline demo model. Everything here is simulated. No DOM access in this block. */
+const Demo = (() => {
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const SEED = 99;
+  const R = rng(SEED);
+  const norm = (m = 0, s = 1) => {
+    let u = 0; while (!u) u = R();
+    return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R());
+  };
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const chance = p => R() < p;
+  const pickW = (items, weights) => {
+    const tot = weights.reduce((s, w) => s + w, 0);
+    let r = R() * tot;
+    for (let i = 0; i < items.length; i++) { r -= weights[i]; if (r <= 0) return items[i]; }
+    return items[items.length - 1];
+  };
+
+  const TYPES = ['Ankle', 'Knee', 'Muscle strain', 'Foot and bone stress'];
+  const BASE_SHARE = [0.9, 0.75, 0.75, 0.6]; // league-style starting mix, as points
+  const SEASONS = [2024, 2025, 2026];
+  const WEEKS = 22;
+  const phaseOf = w => w <= 3 ? 'Preseason' : w <= 9 ? 'Early season' : w <= 15 ? 'Mid season' : w <= 19 ? 'Late season' : 'Playoffs';
+  const BANDS = { moderate: 9, high: 13 };
+  const bandOf = s => s >= BANDS.high ? 'High' : s >= BANDS.moderate ? 'Moderate' : 'Low';
+
+  /* Same points and thresholds as the Weights tab of the workbook.
+     aff = how each factor is shared across injury types [ankle, knee, muscle, foot]. */
+  const W = [
+    { id: 'tl12', scope: 'Her history', pts: 2, thr: 3, ev: 'Strong', name: 'Time-loss injuries in the last 12 months (each, up to 3)', aff: [.25, .25, .3, .2] },
+    { id: 'acl', scope: 'Her history', pts: 2, ev: 'Strong', name: 'Prior ACL reconstruction', aff: [0, .8, .15, .05] },
+    { id: 'ankleHx', scope: 'Her history', pts: 1, ev: 'Strong overall, weaker in women', name: 'Recurrent ankle sprains', aff: [.85, .05, .05, .05] },
+    { id: 'surgery', scope: 'Her history', pts: 1, ev: 'Moderate', name: 'Other lower-limb surgery', aff: [.2, .4, .2, .2] },
+    { id: 'laxity', scope: 'Her history', pts: 1, ev: 'Moderate', name: 'Laxity or knee hyperextension', aff: [.35, .5, .05, .1] },
+    { id: 'landing', scope: 'Her history', pts: 1, ev: 'Moderate', name: 'Landing screen flag', aff: [.2, .7, .05, .05] },
+    { id: 'hip', scope: 'Her history', pts: 1, ev: 'Moderate', name: 'Hip strength deficit or asymmetry', aff: [.15, .55, .25, .05] },
+    { id: 'noOff', scope: 'Her history', pts: 1, ev: 'Plausible', name: 'No true offseason', aff: [.1, .2, .3, .4] },
+    { id: 'leaf', scope: 'Her history', pts: 1, ev: 'Moderate', name: 'Menstrual irregularity or LEAF-Q flag', aff: [.05, .1, .15, .7] },
+    { id: 'rtp', scope: 'Her history', pts: 3, thr: 8, ev: 'Strong', name: 'Within 8 weeks of return to play', aff: [.25, .25, .4, .1] },
+    { id: 'games', scope: 'Schedule and travel', pts: 1, thr: 3, ev: 'Moderate', name: '3 or more games in 7 days', aff: [.3, .25, .3, .15] },
+    { id: 'minutes', scope: 'Schedule and travel', pts: 1, thr: 100, ev: 'Moderate', name: '100 or more minutes in 7 days', aff: [.25, .25, .25, .25] },
+    { id: 'b2b', scope: 'Schedule and travel', pts: 1, thr: 1, ev: 'Moderate', name: 'Back-to-back games', aff: [.25, .25, .4, .1] },
+    { id: 'load', scope: 'Schedule and travel', pts: 2, thr: 20, ev: 'Moderate, contested', name: 'Load up 20% or more on the 4-week average', aff: [.1, .2, .45, .25] },
+    { id: 'tz', scope: 'Schedule and travel', pts: 1, thr: 2, ev: 'Weak to moderate', name: '2 or more time zones crossed', aff: [.25, .25, .4, .1] },
+    { id: 'away', scope: 'Schedule and travel', pts: 1, thr: 4, ev: 'Weak to moderate', name: '4 or more nights away from home', aff: [.25, .25, .4, .1] },
+    { id: 'alt', scope: 'Schedule and travel', pts: 1, ev: 'Limited: affects fatigue, injury link unproven', name: 'Game at altitude (above 1,200 m)', aff: [.15, .2, .55, .1] },
+    { id: 'phase', scope: 'Schedule and travel', pts: 1, ev: 'Plausible', name: 'Preseason or playoffs', aff: [.25, .25, .3, .2] },
+    { id: 'sleep', scope: 'Recovery', pts: 1, thr: 7, ev: 'Weak to moderate', name: 'Sleep averaging under 7 hours', aff: [.2, .2, .5, .1] },
+    { id: 'sleepQ', scope: 'Recovery', pts: 1, thr: 2, ev: 'Weak to moderate', name: 'Sleep quality 2 or less out of 5', aff: [.2, .2, .5, .1] },
+    { id: 'soreness', scope: 'Body signals', pts: 1, thr: 4, ev: 'Clinical judgment', name: 'Soreness 4 or more out of 5', aff: [.1, .2, .6, .1] },
+    { id: 'fatigue', scope: 'Body signals', pts: 1, thr: 4, ev: 'Clinical judgment', name: 'Fatigue 4 or more out of 5', aff: [.2, .3, .4, .1] },
+    { id: 'stress', scope: 'Recovery', pts: 1, thr: 4, ev: 'Moderate', name: 'Stress 4 or more out of 5', aff: [.3, .3, .3, .1] },
+    { id: 'pain', scope: 'Body signals', pts: 2, thr: 4, ev: 'Clinical judgment', name: 'Pain 4 or more out of 10', aff: [.25, .35, .25, .15] },
+    { id: 'cmj', scope: 'Body signals', pts: 1, thr: -10, ev: 'Clinical judgment', name: 'Jump height down 10% or more on baseline', aff: [.15, .3, .5, .05] }
+  ];
+  const STAGES = ['Her history', 'Schedule and travel', 'Recovery', 'Body signals'];
+  const WBY = Object.fromEntries(W.map(w => [w.id, w]));
+
+  const ADVICE = {
+    load: 'Hold this week’s load within 10% of her 4-week average.',
+    minutes: 'Set a minutes cap for the week.',
+    games: 'Plan one lighter night across the three games.',
+    b2b: 'Pick the rest or reduced-minutes night on the back-to-back now.',
+    tz: 'Protect sleep after travel: later start, no early treatment slot.',
+    away: 'Set a hotel sleep routine for the trip: fixed bedtime, cool dark room, own pillow.',
+    alt: 'Expect earlier fatigue at altitude. Trim late-game minutes and push fluids.',
+    sleepQ: 'Ask what is disturbing her sleep and fix what the room or schedule allows.',
+    sleep: 'Protect sleep this week and ask what is disrupting it.',
+    rtp: 'Stay on the return-to-play progression. No jump in minutes yet.',
+    soreness: 'Swap one high-intensity session for recovery work.',
+    fatigue: 'Swap one high-intensity session for recovery work.',
+    cmj: 'Retest the jump before the next heavy session.',
+    pain: 'Assess the painful site before the next session.',
+    stress: 'Check in privately and consider a lighter non-game day.',
+    landing: 'Keep landing and neuromuscular work in the weekly plan.',
+    hip: 'Keep hip strength work in the weekly plan.',
+    acl: 'Keep knee-specific strength and landing work in the weekly plan.',
+    ankleHx: 'Brace or tape for games and keep balance work going.',
+    leaf: 'Review energy intake against current load.',
+    noOff: 'Schedule a true rest block at the next break.',
+    tl12: 'Recent injury history raises her baseline. Watch closely.',
+    laxity: 'Keep joint-control work in the weekly plan.',
+    surgery: 'Keep strength symmetry checks on the operated side.',
+    phase: 'Expect higher team-wide risk in this part of the season.'
+  };
+
+  /* ---------- scoring ---------- */
+  function driverText(id, a, wk) {
+    switch (id) {
+      case 'tl12': if (!wk.tl12) return 'No time-loss injury in the last 12 months'; return wk.tl12 + ' time-loss ' + (wk.tl12 === 1 ? 'injury' : 'injuries') + ' in the last 12 months';
+      case 'rtp': return wk.rtp === 0 ? 'Returning to play this week' : wk.rtp + (wk.rtp === 1 ? ' week' : ' weeks') + ' since return to play';
+      case 'games': return wk.games + (wk.games === 1 ? ' game' : ' games') + ' in 7 days' + (wk.roadGames ? ', ' + wk.roadGames + ' away' : '');
+      case 'minutes': return wk.minutes + ' minutes planned';
+      case 'b2b': return 'Back-to-back games';
+      case 'load': return 'Load ' + (wk.load >= 0 ? 'up ' : 'down ') + Math.abs(wk.load) + '% on her 4-week average';
+      case 'tz': return wk.tz + (wk.tz === 1 ? ' time zone' : ' time zones') + ' crossed';
+      case 'away': return wk.nightsAway ? wk.nightsAway + (wk.nightsAway === 1 ? ' night' : ' nights') + ' away from home' : 'Home all week';
+      case 'alt': return 'Game at altitude';
+      case 'sleepQ': return 'Sleep quality ' + wk.sleepQ + ' out of 5' + (wk.awayPrev >= 2 ? ' after ' + wk.awayPrev + ' hotel nights' : '');
+      case 'phase': return wk.phase + ' workload';
+      case 'sleep': return 'Sleep averaging ' + wk.sleep.toFixed(1) + ' hours';
+      case 'soreness': return 'Soreness ' + wk.soreness.toFixed(1) + ' out of 5';
+      case 'fatigue': return 'Fatigue ' + wk.fatigue.toFixed(1) + ' out of 5';
+      case 'stress': return 'Stress ' + wk.stress.toFixed(1) + ' out of 5';
+      case 'pain': return 'Pain reported at ' + wk.pain + ' out of 10';
+      case 'cmj': return 'Jump height ' + (wk.cmj <= 0 ? 'down ' : 'up ') + Math.abs(wk.cmj) + '% on baseline';
+      default: return WBY[id].name;
+    }
+  }
+  function score(a, wk) {
+    const d = [];
+    const add = (id, pts) => { if (pts > 0) d.push({ id, pts, scope: WBY[id].scope, text: driverText(id, a, wk) }); };
+    add('tl12', Math.min(wk.tl12, WBY.tl12.thr) * WBY.tl12.pts);
+    for (const id of ['acl', 'ankleHx', 'surgery', 'laxity', 'landing', 'hip', 'noOff', 'leaf']) add(id, a[id] === true ? WBY[id].pts : 0);
+    add('rtp', wk.rtp !== null && wk.rtp <= WBY.rtp.thr ? WBY.rtp.pts : 0);
+    add('games', wk.games >= WBY.games.thr ? WBY.games.pts : 0);
+    add('minutes', wk.minutes >= WBY.minutes.thr ? WBY.minutes.pts : 0);
+    add('b2b', wk.b2b >= WBY.b2b.thr ? WBY.b2b.pts : 0);
+    add('load', wk.load >= WBY.load.thr ? WBY.load.pts : 0);
+    add('tz', wk.tz >= WBY.tz.thr ? WBY.tz.pts : 0);
+    add('away', wk.nightsAway >= WBY.away.thr ? WBY.away.pts : 0);
+    add('alt', wk.alt ? WBY.alt.pts : 0);
+    add('phase', wk.phase === 'Preseason' || wk.phase === 'Playoffs' ? WBY.phase.pts : 0);
+    add('sleep', wk.sleep < WBY.sleep.thr ? WBY.sleep.pts : 0);
+    add('sleepQ', wk.sleepQ <= WBY.sleepQ.thr ? WBY.sleepQ.pts : 0);
+    add('soreness', wk.soreness >= WBY.soreness.thr ? WBY.soreness.pts : 0);
+    add('fatigue', wk.fatigue >= WBY.fatigue.thr ? WBY.fatigue.pts : 0);
+    add('stress', wk.stress >= WBY.stress.thr ? WBY.stress.pts : 0);
+    add('pain', wk.pain >= WBY.pain.thr ? WBY.pain.pts : 0);
+    add('cmj', wk.cmj <= WBY.cmj.thr ? WBY.cmj.pts : 0);
+    const total = d.reduce((s, x) => s + x.pts, 0);
+    const t = BASE_SHARE.slice();
+    for (const x of d) WBY[x.id].aff.forEach((f, i) => { t[i] += f * x.pts; });
+    const tt = t.reduce((s, x) => s + x, 0);
+    return { total, band: bandOf(total), drivers: d.sort((p, q) => q.pts - p.pts), typeShare: t.map(x => x / tt) };
+  }
+  const naiveScore = wk => Math.min(wk.tl12, 3) * 2 + (wk.minutes >= 100 ? 1 : 0);
+
+  /* ---------- synthetic roster ---------- */
+  const nums = [2, 4, 5, 7, 9, 11, 12, 14, 15, 21, 23, 24, 30, 33, 41];
+  const posList = ['Guard', 'Guard', 'Guard', 'Guard', 'Guard', 'Forward', 'Forward', 'Forward', 'Forward', 'Center', 'Center', 'Center', 'Guard', 'Forward', 'Center'];
+  const roleMin = [31, 29, 22, 18, 9, 30, 27, 20, 11, 28, 19, 8, 32, 30, 26];
+  const athletes = nums.map((num, i) => {
+    const leafCollected = chance(0.7);
+    return {
+      id: 'A' + String(i + 1).padStart(2, '0'), num, pos: posList[i], group: i < 12 ? 'Roster' : 'Outside client',
+      age: Math.round(clamp(norm(27, 3.5), 21, 36)), mpg: roleMin[i],
+      acl: chance(0.2), ankleHx: chance(0.4), surgery: chance(0.15), laxity: chance(0.25),
+      landing: chance(0.3), hip: chance(0.3), noOff: chance(0.5), leaf: leafCollected ? chance(0.2) : null,
+      sleepMean: clamp(norm(7.5, 0.35), 6.7, 8.2), stressMean: clamp(norm(2.4, 0.5), 1.5, 3.6),
+      frailty: norm(0, 0.45)
+    };
+  });
+
+  /* ---------- three simulated seasons ---------- */
+  const TRUE_INTERCEPT = -3.95;
+  const EFFECT = 0.6, NOISE = 0.9; // real injuries are mostly noise; the simulation keeps it that way
+  const rows = []; // every athlete-week
+  const byAthlete = {};
+  for (const a of athletes) {
+    byAthlete[a.id] = SEASONS.map(() => []);
+    const injuries = []; // absolute weeks of past time-loss injuries
+    const pre = pickW([0, 1, 2], [0.5, 0.35, 0.15]);
+    for (let k = 0; k < pre; k++) injuries.push(-Math.floor(R() * 45) - 4);
+    let outLeft = 0, outType = null, outTotal = 0, rtp = null, carryRtp = false;
+    let stress = a.stressMean;
+    for (let s = 0; s < SEASONS.length; s++) {
+      let hist = [a.mpg * 1.6, a.mpg * 1.8, a.mpg * 2.0, a.mpg * 2.1]; // offseason training load, lower than in season
+      let prev = { minutes: a.mpg * 2, load: 0, sleep: a.sleepMean };
+      if (outLeft > 0) { outLeft = 0; carryRtp = true; }
+      if (carryRtp) { rtp = 0; carryRtp = false; } else if (rtp !== null && s > 0) rtp = null;
+      for (let w = 1; w <= WEEKS; w++) {
+        const abs = s * 52 + w;
+        const phase = phaseOf(w);
+        const rec = { athlete: a.id, s, season: SEASONS[s], week: w, phase, status: 'ok' };
+        if (outLeft > 0) {
+          rec.status = 'out'; rec.outType = outType; rec.outWeek = outTotal - outLeft + 1; rec.outTotal = outTotal;
+          outLeft--; if (outLeft === 0) rtp = 0;
+          hist = hist.slice(1).concat([a.mpg * 0.6]);
+          byAthlete[a.id][s].push(rec); rows.push(rec); continue;
+        }
+        // coming week schedule
+        const games = phase === 'Preseason' ? pickW([1, 2], [0.5, 0.5]) : phase === 'Playoffs' ? pickW([2, 3], [0.45, 0.55]) : pickW([2, 3, 4], [0.38, 0.5, 0.12]);
+        const b2b = games >= 3 && chance(0.4) ? 1 : 0;
+        const ramp = rtp !== null && rtp <= 3 ? 0.6 + rtp * 0.12 : 1;
+        const minutes = Math.round(games * a.mpg * ramp * clamp(norm(1, 0.1), 0.75, 1.25));
+        let roadGames = 0; for (let g = 0; g < games; g++) if (chance(0.5)) roadGames++;
+        const nightsAway = roadGames === 0 ? 0 : Math.min(7, roadGames + pickW([0, 1, 2], [0.3, 0.45, 0.25]));
+        const tz = roadGames === 0 ? 0 : pickW([0, 1, 2, 3], [0.22, 0.33, 0.28, 0.17]);
+        const alt = roadGames > 0 && chance(0.1) ? 1 : 0;
+        const loadNow = minutes + 25 + norm(0, 6);
+        const avg4 = hist.reduce((x, y) => x + y, 0) / hist.length;
+        const load = Math.round((loadNow - avg4) / avg4 * 100);
+        // last 7 days wellness, shaped by the previous week
+        const sleep = Math.round(clamp(a.sleepMean - (prev.tz || 0) * 0.1 - (prev.nightsAway || 0) * 0.07 - (prev.b2b ? 0.2 : 0) + norm(0, 0.36), 5.2, 9) * 10) / 10;
+        const sleepQ = Math.round(clamp(3.7 + (sleep - 7.3) * 0.7 - (prev.nightsAway || 0) * 0.13 - (prev.alt ? 0.3 : 0) + norm(0, 0.6), 1, 5));
+        const strain = prev.minutes / 100 * 0.9 + Math.max(prev.load, 0) * 0.018 + (7.6 - sleep) * 0.45 + (3 - sleepQ) * 0.08 + (prev.alt ? 0.2 : 0);
+        const soreness = Math.round(clamp(1.4 + strain + norm(0, 0.55), 1, 5) * 10) / 10;
+        const fatigue = Math.round(clamp(1.3 + strain * 1.05 + norm(0, 0.55), 1, 5) * 10) / 10;
+        stress = clamp(a.stressMean + (stress - a.stressMean) * 0.6 + norm(0, 0.55), 1, 5);
+        const pain = Math.round(clamp(norm(1.1, 1.25) + (rtp !== null && rtp <= 4 ? 1.4 : 0) + (soreness - 2.5) * 0.5, 0, 9));
+        const cmj = Math.round(clamp(-3.2 * (strain - 1.1) + norm(0, 3.2), -22, 9));
+        const tl12 = injuries.filter(x => abs - x > 0 && abs - x <= 52).length;
+        Object.assign(rec, { games, roadGames, nightsAway, alt, awayPrev: prev.nightsAway || 0, minutes, b2b, tz, load, sleep, sleepQ, soreness, fatigue, stress: Math.round(stress * 10) / 10, pain, cmj, rtp, tl12 });
+        // hidden process that decides who gets hurt. Deliberately not the same as the score.
+        const logit = TRUE_INTERCEPT + a.frailty + norm(0, NOISE) + EFFECT * (
+          0.2 * Math.min(tl12, 3) + 0.22 * a.acl + 0.15 * a.ankleHx + 0.08 * a.surgery + 0.1 * a.laxity + 0.18 * a.landing + 0.15 * a.hip + 0.1 * a.noOff + 0.15 * (a.leaf === true)
+          + (rtp !== null && rtp <= 8 ? 0.6 - rtp * 0.05 : 0)
+          + 0.15 * (games >= 3) + 0.005 * (minutes - 70) + 0.2 * b2b + 0.009 * Math.max(load, 0) + 0.05 * tz + 0.03 * nightsAway + 0.15 * alt
+          + 0.16 * clamp(7.4 - sleep, -0.5, 2) + 0.08 * (3 - sleepQ) + 0.16 * (soreness - 2.5) + 0.1 * (fatigue - 2.5) + 0.1 * (stress - 2.5) + 0.04 * pain - 0.015 * cmj
+          + (phase === 'Preseason' || phase === 'Playoffs' ? 0.12 : 0));
+        const p = 1 / (1 + Math.exp(-logit));
+        const sc = score(a, rec);
+        rec.score = sc.total; rec.band = sc.band; rec.naive = naiveScore(rec);
+        rec.injured = chance(p);
+        if (rec.injured) {
+          rec.injType = pickW(TYPES, sc.typeShare);
+          injuries.push(abs);
+          outTotal = pickW([1, 2, 3, 4, 6, 10], [0.5, 0.24, 0.1, 0.07, 0.05, 0.04]);
+          outLeft = outTotal - 1; outType = rec.injType;
+          rec.weeksOut = outTotal;
+          if (outLeft === 0) rtp = 0;
+        } else if (rtp !== null) { rtp = rtp + 1; if (rtp > 12) rtp = null; }
+        if (rec.injured && outLeft > 0) rtp = null;
+        hist = hist.slice(1).concat([rec.injured ? loadNow * 0.5 : loadNow]);
+        prev = { minutes, load, tz, b2b, sleep, nightsAway, alt };
+        byAthlete[a.id][s].push(rec); rows.push(rec);
+      }
+    }
+  }
+
+  /* ---------- turn the score into a weekly chance (fitted on the first two seasons only) ---------- */
+  function fitLogistic(data) {
+    let a = -3, b = 0.1;
+    for (let it = 0; it < 60; it++) {
+      let ga = 0, gb = 0, haa = 0, hab = 0, hbb = 0;
+      for (const r of data) {
+        const p = 1 / (1 + Math.exp(-(a + b * r.score)));
+        const e = (r.injured ? 1 : 0) - p, w = p * (1 - p);
+        ga += e; gb += e * r.score; haa += w; hab += w * r.score; hbb += w * r.score * r.score;
+      }
+      const det = haa * hbb - hab * hab; if (Math.abs(det) < 1e-9) break;
+      a += (hbb * ga - hab * gb) / det; b += (haa * gb - hab * ga) / det;
+    }
+    return { a, b };
+  }
+  const played = rows.filter(r => r.status === 'ok');
+  const calib = fitLogistic(played.filter(r => r.s < 2));
+  const chanceOf = s => 1 / (1 + Math.exp(-(calib.a + calib.b * s)));
+
+  /* ---------- back-test ---------- */
+  function capture(key, share) {
+    // share of injuries that fell in the top `share` of weeks ranked by `key`, ties split evenly
+    const groups = new Map();
+    for (const r of played) { const g = groups.get(r[key]) || { n: 0, inj: 0 }; g.n++; g.inj += r.injured ? 1 : 0; groups.set(r[key], g); }
+    const keys = [...groups.keys()].sort((x, y) => y - x);
+    let left = played.length * share, got = 0;
+    for (const k of keys) { const g = groups.get(k); const take = Math.min(left, g.n); got += g.inj * take / g.n; left -= take; if (left <= 0) break; }
+    return got / played.filter(r => r.injured).length;
+  }
+  const bandStats = ['Low', 'Moderate', 'High'].map(b => {
+    const rs = played.filter(r => r.band === b);
+    return { band: b, weeks: rs.length, injuries: rs.filter(r => r.injured).length };
+  });
+  const holdout = ['Low', 'Moderate', 'High'].map(b => {
+    const rs = played.filter(r => r.s === 2 && r.band === b);
+    return { band: b, weeks: rs.length, expected: rs.reduce((s, r) => s + chanceOf(r.score), 0), actual: rs.filter(r => r.injured).length };
+  });
+  const totalInj = played.filter(r => r.injured).length;
+  const backtest = {
+    weeks: played.length, injuries: totalInj, rate: totalInj / played.length,
+    bandStats, holdout,
+    capture: { model: capture('score', 0.2), naive: capture('naive', 0.2), chance: 0.2 },
+    byType: TYPES.map(t => ({ type: t, n: played.filter(r => r.injType === t).length }))
+  };
+
+  /* ---------- on-court numbers. A separate random stream, so the injury simulation above is untouched. ---------- */
+  const SHIFT = 0.10; // shot mix counts as moved when the share from three is 10 points above her season so far
+  const R2 = rng(SEED * 7 + 13);
+  const n2 = (m, s) => { let u = 0; while (!u) u = R2(); return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R2()); };
+  for (const a of athletes) {
+    const g = a.pos === 'Guard', c = a.pos === 'Center';
+    const ppg = a.mpg * clamp(n2(0.5, 0.07), 0.36, 0.66);
+    a.box = { ppg, fga: ppg / 1.2, rpg: a.mpg * (g ? 0.11 : c ? 0.27 : 0.2) * clamp(n2(1, 0.12), 0.7, 1.3),
+      fg: clamp(n2(g ? 0.42 : c ? 0.52 : 0.45, 0.025), 0.36, 0.6), share3: clamp(n2(g ? 0.42 : c ? 0.1 : 0.32, 0.07), 0.02, 0.6) };
+    for (let s = 0; s < SEASONS.length; s++) {
+      const sum = { n: 0, ppg: 0, rpg: 0, fg: 0, fga: 0, tpa: 0 };
+      for (const r of byAthlete[a.id][s]) {
+        if (r.status !== 'ok') continue;
+        // in the simulation, pain, soreness and a recent return push shots outward and cut rebounding
+        const guard = clamp((r.pain - 2) * 0.03 + (r.rtp !== null && r.rtp <= 4 ? 0.07 : 0) + (r.soreness - 3) * 0.02, 0, 0.2);
+        const mins = r.minutes / r.games / a.mpg;
+        const fga = a.box.fga * mins * clamp(n2(1, 0.12), 0.6, 1.4);
+        const share3 = clamp(a.box.share3 + guard + n2(0, 0.045), 0, 0.85);
+        const fg = clamp(a.box.fg - guard * 0.15 + n2(0, 0.035), 0.25, 0.7);
+        const now = { ppg: a.box.ppg * (fga / a.box.fga) * (fg / a.box.fg) * clamp(n2(1, 0.07), 0.8, 1.2), rpg: a.box.rpg * mins * (1 - guard * 0.8) * clamp(n2(1, 0.15), 0.6, 1.4), fg, fga, tpa: fga * share3, share3 };
+        const prior3 = sum.fga ? sum.tpa / sum.fga : null;
+        sum.n++; for (const k of ['ppg', 'rpg', 'fg', 'fga', 'tpa']) sum[k] += now[k];
+        r.box = now;
+        r.boxSeason = { ppg: sum.ppg / sum.n, rpg: sum.rpg / sum.n, fg: sum.fg / sum.n, fga: sum.fga / sum.n, tpa: sum.tpa / sum.n, share3: sum.tpa / sum.fga, weeks: sum.n };
+        r.shotShift = sum.n > 3 && prior3 !== null && share3 - prior3 >= SHIFT ? share3 - prior3 : 0;
+        r.prior3 = prior3;
+      }
+    }
+  }
+
+  return { SHIFT, SEED, athletes, byAthlete, rows, W, WBY, STAGES, ADVICE, TYPES, SEASONS, WEEKS, BANDS, bandOf, phaseOf, score, driverText, chanceOf, calib, backtest, clamp };
+})();
+
+</script>
+<script>
+(() => {
+  const D = Demo, $ = s => document.querySelector(s);
+  const SEASON = 2, MAXS = 24, YEAR = D.SEASONS[SEASON];
+  const S = { week: 13, sel: null, what: null, games: 0 };
+  const bk = b => b === 'High' ? 'high' : b === 'Moderate' ? 'mod' : 'low';
+  const G = (k, s = 10) => ({
+    low: `<svg width="${s}" height="${s}" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4.5" fill="var(--good)"/></svg>`,
+    mod: `<svg width="${s}" height="${s}" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0.5 9.8 9.5H0.2Z" fill="var(--warn)"/></svg>`,
+    high: `<svg width="${s}" height="${s}" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0 10 5 5 10 0 5Z" fill="var(--crit)"/></svg>`
+  })[k];
+  const pill = band => `<span class="pill ${bk(band)}">${G(bk(band))}${band}</span>`;
+  const pct = p => (p * 100).toFixed(1) + '%';
+  const rec = (a, w = S.week) => D.byAthlete[a.id][SEASON][w - 1];
+  const name = a => 'Number ' + a.num + ', ' + a.pos.toLowerCase();
+  const plural = (n, one, many) => n === 1 ? one : many;
+  const numWord = n => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n] || String(n);
+
+  function snapshot() {
+    const list = D.athletes.map(a => {
+      const r = rec(a);
+      if (r.status === 'out') return { a, r, out: true };
+      const base = D.score(a, r);
+      const live = S.what && S.sel === a.id ? D.score(a, { ...r, ...S.what }) : base;
+      const pr = S.week > 1 ? rec(a, S.week - 1) : null;
+      return { a, r, base, live, prev: pr && pr.status === 'ok' ? pr.score : null };
+    });
+    return list.sort((p, q) => (p.out ? 1 : 0) - (q.out ? 1 : 0) || (p.out ? p.a.num - q.a.num : q.live.total - p.live.total || p.a.num - q.a.num));
+  }
+
+  /* ---------- tooltip ---------- */
+  const tip = $('#tip');
+  function showTip(html, e) {
+    tip.innerHTML = html; tip.classList.add('on');
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = e.clientX + 14, y = e.clientY + 14;
+    if (x + w > innerWidth - 8) x = e.clientX - w - 12;
+    if (y + h > innerHeight - 8) y = e.clientY - h - 12;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+  }
+  const hideTip = () => tip.classList.remove('on');
+
+  /* ---------- lead and week ---------- */
+  function renderLead(snap) {
+    const ok = snap.filter(x => !x.out), outs = snap.length - ok.length;
+    const hi = ok.filter(x => x.live.band === 'High').length, mo = ok.filter(x => x.live.band === 'Moderate').length;
+    $('#lead-h').textContent = numWord(hi) + ' ' + plural(hi, 'athlete is', 'athletes are') + ' in the High band this week';
+    const avg = ok.reduce((s, x) => s + D.chanceOf(x.live.total), 0) / ok.length;
+    $('#lead-p').textContent = `${numWord(mo)} ${plural(mo, 'is', 'are')} Moderate and ${numWord(outs).toLowerCase()} ${plural(outs, 'is', 'are')} out injured. `
+      + `Across available athletes, the average chance of a time-loss injury this week is ${pct(avg)}, against ${pct(D.backtest.rate)} over all simulated weeks.`;
+    $('#wk-label').textContent = 'Week ' + S.week + ' of ' + D.WEEKS;
+    $('#wk-sub').textContent = D.phaseOf(S.week) + ', ' + YEAR;
+    $('#wk-prev').disabled = S.week <= 1; $('#wk-next').disabled = S.week >= D.WEEKS;
+  }
+
+  /* ---------- the baseline strip ---------- */
+  function renderStrip(snap) {
+    const box = $('#strip'), Wd = Math.max(280, Math.floor(box.clientWidth));
+    const r = Wd < 560 ? 13 : 17, gap = 4, step = 2 * r + gap;
+    const outs = snap.filter(x => x.out), ok = snap.filter(x => !x.out);
+    const binW = outs.length ? 2 * r + 26 : 0;
+    const x0 = r + 6, x1 = Wd - binW - r - 6, zoneEnd = Wd - binW;
+    const X = s => x0 + Math.min(s, MAXS) / MAXS * (x1 - x0);
+    const placed = [];
+    for (const o of ok.slice().sort((p, q) => p.live.total - q.live.total || p.a.num - q.a.num)) {
+      o.x = X(o.live.total); let lv = 0;
+      while (placed.some(p => p.lv === lv && Math.abs(p.x - o.x) < step)) lv++;
+      o.lv = lv; placed.push(o);
+    }
+    const maxLv = Math.max(0, ...placed.map(p => p.lv), outs.length - 1);
+    const top = 28, axisY = top + (maxLv + 1) * step + 8, H = axisY + 26;
+    const cy = lv => axisY - 8 - r - lv * step;
+    const bM = (X(D.BANDS.moderate - 1) + X(D.BANDS.moderate)) / 2, bH = (X(D.BANDS.high - 1) + X(D.BANDS.high)) / 2;
+    const zl = (x, w, k, label) => {
+      const fits = w > label.length * 7.4 + 26;
+      return `<g transform="translate(${x + 8},8)">${G(k, 10)}</g>` + (fits ? `<text class="zone-label" x="${x + 24}" y="17">${label}</text>` : '');
+    };
+    const shape = (o, x, y, cls, extra = '') => {
+      const sq = o.a.group !== 'Roster';
+      const s = sq ? `<rect class="shape" x="${x - r + 1}" y="${y - r + 1}" width="${2 * r - 2}" height="${2 * r - 2}" rx="7"/>` : `<circle class="shape" cx="${x}" cy="${y}" r="${r}"/>`;
+      const label = o.out ? `${name(o.a)}, out injured` : `${name(o.a)}, score ${o.live.total}, ${o.live.band}`;
+      return `<g class="dot ${cls}${S.sel === o.a.id ? ' sel' : ''}" data-id="${o.a.id}" tabindex="0" role="button" aria-label="${label}"${extra}>${s}<text x="${x}" y="${y + 1}" style="font-size:${r < 15 ? 14 : 17}px">${o.a.num}</text></g>`;
+    };
+    let h = `<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="group" aria-label="Athletes placed by risk score">`;
+    h += `<rect x="0" y="0" width="${bM}" height="${axisY}" fill="var(--good-wash)"/><rect x="${bM}" y="0" width="${bH - bM}" height="${axisY}" fill="var(--warn-wash)"/><rect x="${bH}" y="0" width="${zoneEnd - bH}" height="${axisY}" fill="var(--crit-wash)"/>`;
+    h += zl(0, bM, 'low', 'Low') + zl(bM, bH - bM, 'mod', 'Moderate') + zl(bH, zoneEnd - bH, 'high', 'High');
+    h += `<line x1="0" x2="${zoneEnd}" y1="${axisY}" y2="${axisY}" stroke="var(--ink)" stroke-width="3"/>`;
+    for (let t = 0; t <= MAXS; t += 4) h += `<text class="tick" x="${X(t)}" y="${axisY + 19}">${t}</text>`;
+    const sel = placed.find(o => o.a.id === S.sel);
+    if (sel && S.what && sel.base.total !== sel.live.total) {
+      const gx = X(sel.base.total), y = cy(sel.lv);
+      h += `<line x1="${gx}" x2="${sel.x}" y1="${y}" y2="${y}" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="2 4"/><circle cx="${gx}" cy="${y}" r="${r}" fill="none" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="3 4"/>`;
+    }
+    if (sel) h += `<line x1="${sel.x}" x2="${sel.x}" y1="${cy(sel.lv) + r}" y2="${axisY}" stroke="var(--ink)" stroke-width="2"/>`;
+    for (const o of placed) if (o.a.id !== S.sel) h += shape(o, o.x, cy(o.lv), bk(o.live.band));
+    if (sel) h += shape(sel, sel.x, cy(sel.lv), bk(sel.live.band));
+    if (outs.length) {
+      const bx = Wd - binW / 2 + 4;
+      h += `<text class="zone-label" x="${bx}" y="17" text-anchor="middle">Out</text>`;
+      outs.forEach((o, i) => { h += shape(o, bx, cy(i), 'out'); });
+    }
+    box.innerHTML = h + '</svg>';
+  }
+  function dotTip(id) {
+    const x = S.snap.find(o => o.a.id === id); if (!x) return '';
+    if (x.out) return `<b>${name(x.a)}</b><br>Out injured: ${x.r.outType.toLowerCase()}, week ${x.r.outWeek} of ${x.r.outTotal}`;
+    const d = x.live.drivers[0];
+    return `<b>${name(x.a)}</b><br>Score ${x.live.total}, ${x.live.band}, ${pct(D.chanceOf(x.live.total))} chance` + (d ? `<br>${d.text}` : '');
+  }
+
+  /* ---------- roster table ---------- */
+  function spark(a) {
+    const from = Math.max(1, S.week - 7), pts = [];
+    for (let w = from; w <= S.week; w++) { const r = rec(a, w); pts.push(r.status === 'ok' ? r.score : null); }
+    const Wd = 88, H = 24, n = 8, x = i => 4 + (i + (n - pts.length)) * (Wd - 8) / (n - 1), y = v => H - 3 - Math.min(v, MAXS) / MAXS * (H - 6);
+    let d = '', pen = false;
+    pts.forEach((v, i) => { if (v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; });
+    const last = pts[pts.length - 1];
+    const end = last === null ? '' : `<circle cx="${x(pts.length - 1)}" cy="${y(last)}" r="3.5" fill="var(--${{ low: 'good', mod: 'warn', high: 'crit' }[bk(D.bandOf(last))]})" stroke="var(--surface)" stroke-width="1.5"/>`;
+    return `<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--ink-3)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>${end}</svg>`;
+  }
+  function renderTable(snap) {
+    let h = '<thead><tr><th>Athlete</th><th>Band</th><th>Score</th><th>Chance</th><th class="c-delta">Change</th><th class="c-spark">8-week trend</th></tr></thead><tbody>';
+    for (const x of snap) {
+      const a = x.a, who = `<div class="who"><span class="jersey${a.group === 'Roster' ? '' : ' client'}">${a.num}</span><span>${a.pos}<small>${a.group === 'Roster' ? 'Team roster' : 'Outside client'}</small></span></div>`;
+      const cls = (S.sel === a.id ? 'sel ' : '') + (x.out ? 'is-out' : '');
+      if (x.out) {
+        h += `<tr class="${cls}" data-id="${a.id}" tabindex="0" aria-label="${name(a)}, out injured"><td>${who}</td><td><span class="pill out">Out</span></td><td colspan="3">${x.r.outType}, week ${x.r.outWeek} of ${x.r.outTotal}</td><td class="c-spark">${spark(a)}</td></tr>`;
+        continue;
+      }
+      const s = x.live.total, k = bk(x.live.band), dl = x.prev === null ? null : s - x.prev;
+      const delta = dl === null ? '<span aria-label="No score last week">n/a</span>' : dl === 0 ? 'No change' : (dl > 0 ? 'Up ' : 'Down ') + Math.abs(dl);
+      h += `<tr class="${cls}" data-id="${a.id}" tabindex="0" aria-label="${name(a)}, score ${s}, ${x.live.band}"><td>${who}</td><td>${pill(x.live.band)}</td>`
+        + `<td><div class="scorecell"><b>${s}</b><span class="meter"><i class="${k}" style="width:${Math.min(s, MAXS) / MAXS * 100}%"></i></span></div></td>`
+        + `<td class="num">${pct(D.chanceOf(s))}</td><td class="c-delta delta">${delta}</td>`
+        + `<td class="c-spark">${spark(a)}</td></tr>`;
+    }
+    $('#roster').innerHTML = h + '</tbody>';
+  }
+
+  /* ---------- athlete detail ---------- */
+  function renderDetail() {
+    const x = S.snap.find(o => o.a.id === S.sel), a = x.a, r = x.r, box = $('#detail');
+    const head = `<div class="d-head"><div class="d-num">${a.num}</div><div class="d-id"><h2>${a.pos}, ${a.group === 'Roster' ? 'team roster' : 'outside client'}</h2><p>Age ${a.age}, about ${a.mpg} minutes a game</p></div><div id="d-pill"></div></div>`;
+    const trend = `<div class="sec"><h3>Risk score this season</h3><div id="trend"></div><div class="keys" style="margin-top:6px"><span><svg width="18" height="10" aria-hidden="true"><line x1="0" x2="18" y1="5" y2="5" stroke="var(--accent)" stroke-width="2"/></svg>Risk score</span><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="var(--crit)"/></svg>Time-loss injury</span><span><svg width="14" height="10" aria-hidden="true"><rect width="14" height="10" fill="var(--line)"/></svg>Out injured</span></div></div>`;
+    if (x.out) {
+      box.innerHTML = head + `<p class="d-sum">Out injured with a <b>${r.outType.toLowerCase()}</b> problem, week ${r.outWeek} of ${r.outTotal}. She rejoins the board on her return, with the return-to-play factor active for 8 weeks.</p>` + trend;
+      $('#d-pill').innerHTML = '<span class="pill out">Out</span>';
+      renderTrend(); return;
+    }
+    S.games = r.games;
+    const maxMin = Math.max(160, Math.ceil((r.minutes + 20) / 10) * 10);
+    box.innerHTML = head + '<p class="d-sum" id="d-sum"></p>'
+      + '<div class="sec"><h3>How this score built up</h3><div id="d-chain"></div></div>'
+      + '<div class="sec"><h3>Where the risk sits</h3><div class="types" id="d-types"></div></div>'
+      + courtHTML(r)
+      + trend
+      + `<div class="whatif"><div class="wi-head"><h3>Test a plan for the week</h3><button class="linkbtn" id="wi-reset" disabled>Reset to the schedule</button></div>
+          <div class="ctl"><label for="wi-min">Minutes this week</label><input type="range" id="wi-min" min="0" max="${maxMin}" step="1" value="${r.minutes}"><output id="wi-min-o" for="wi-min"></output></div>
+          <div class="ctl"><span id="wi-g-l">Games played</span><div class="seg" role="group" aria-labelledby="wi-g-l" id="wi-games">${[0, 1, 2, 3, 4].map(g => `<button type="button" data-g="${g}">${g}</button>`).join('')}</div><span></span></div>
+          <div class="ctl"><label for="wi-sleep">Average sleep</label><input type="range" id="wi-sleep" min="5" max="9" step="0.1" value="${r.sleep}"><output id="wi-sleep-o" for="wi-sleep"></output></div>
+          <label class="switch"><input type="checkbox" id="wi-b2b"${r.b2b ? ' checked' : ''}>Plays both nights of a back-to-back</label>
+          <div class="wi-result" id="wi-result"></div></div>`
+      + '<div class="sec"><h3>Options to discuss</h3><ul class="options" id="d-options"></ul><p class="fine" style="margin-top:8px">Decision support only. The treating clinician makes the call.</p></div>';
+    refreshDetail(); renderTrend();
+  }
+  function refreshDetail() {
+    const x = S.snap.find(o => o.a.id === S.sel); if (!x || x.out) return;
+    const sc = x.live, s = sc.total, p = D.chanceOf(s), rel = p / D.backtest.rate;
+    $('#d-pill').innerHTML = pill(sc.band);
+    $('#d-sum').innerHTML = `Score <b>${s}</b>. About a <b>${pct(p)}</b> chance of a time-loss injury this week, <b>${rel.toFixed(1)} times</b> the all-weeks average.`;
+    $('#d-chain').innerHTML = chainHTML(x.a, S.what ? { ...x.r, ...S.what } : x.r, sc);
+    $('#d-types').innerHTML = typesHTML(sc);
+    const w = S.what || x.r;
+    $('#wi-min-o').textContent = w.minutes + ' min'; $('#wi-sleep-o').textContent = (+w.sleep).toFixed(1) + ' h';
+    document.querySelectorAll('#wi-games button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.g === S.games)));
+    $('#wi-reset').disabled = !S.what;
+    const b = x.base;
+    $('#wi-result').innerHTML = S.what
+      ? `<span>Score <span class="big">${b.total}</span> <span class="muted">to</span> <span class="big">${s}</span></span><span>Chance ${pct(D.chanceOf(b.total))} <span class="muted">to</span> <b>${pct(p)}</b></span>${pill(sc.band)}<span class="muted">Load ${w.load >= 0 ? 'up' : 'down'} ${Math.abs(w.load)}% on her 4-week average</span>`
+      : '<span class="muted">Move a control to see how the score responds.</span>';
+    $('#d-options').innerHTML = optionsHTML(sc);
+  }
+  function readControls() {
+    const x = S.snap.find(o => o.a.id === S.sel), r = x.r;
+    const minutes = +$('#wi-min').value, sleep = +$('#wi-sleep').value, b2b = $('#wi-b2b').checked ? 1 : 0, games = S.games;
+    const avg4 = (r.minutes + 25) / Math.max(0.2, 1 + r.load / 100);
+    const load = Math.round((minutes + 25 - avg4) / avg4 * 100);
+    S.what = minutes !== r.minutes || sleep !== r.sleep || b2b !== r.b2b || games !== r.games ? { minutes, sleep, b2b, games, load, roadGames: Math.min(r.roadGames, games) } : null;
+    live();
+  }
+
+  /* ---------- season trend ---------- */
+  function renderTrend() {
+    const box = $('#trend'); if (!box) return;
+    const a = D.athletes.find(o => o.id === S.sel), Wd = Math.max(260, Math.floor(box.clientWidth)), H = 168;
+    const m = { l: 24, r: 78, t: 12, b: 24 }, pw = Wd - m.l - m.r, ph = H - m.t - m.b;
+    const X = w => m.l + (w - 1) / (D.WEEKS - 1) * pw, Y = v => m.t + ph - Math.min(v, MAXS) / MAXS * ph;
+    const rs = D.byAthlete[a.id][SEASON].slice(0, S.week);
+    let h = `<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Risk score by week this season for ${name(a)}">`;
+    for (const v of [0, 20]) h += `<line x1="${m.l}" x2="${m.l + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text class="tick" x="${m.l - 6}" y="${Y(v) + 4}" style="text-anchor:end">${v}</text>`;
+    for (const [v, t] of [[D.BANDS.moderate, 'Moderate'], [D.BANDS.high, 'High']]) h += `<line x1="${m.l}" x2="${m.l + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--axis)"/><text class="tick" x="${m.l + pw + 8}" y="${Y(v) + 4}" style="text-anchor:start">${t} ${v}</text>`;
+    for (const w of [1, 5, 10, 15, 20]) h += `<text class="tick" x="${X(w)}" y="${H - 6}">${w === 1 ? 'Week 1' : w}</text>`;
+    const half = pw / (D.WEEKS - 1) / 2;
+    rs.forEach(r => { if (r.status === 'out') h += `<rect x="${X(r.week) - half}" y="${m.t}" width="${half * 2}" height="${ph}" fill="var(--line)"/>`; });
+    let segs = [], cur = [];
+    rs.forEach(r => { if (r.status === 'ok') cur.push(r); else if (cur.length) { segs.push(cur); cur = []; } });
+    if (cur.length) segs.push(cur);
+    for (const sg of segs) {
+      const line = sg.map((r, i) => (i ? 'L' : 'M') + X(r.week).toFixed(1) + ' ' + Y(r.score).toFixed(1)).join('');
+      if (sg.length > 1) h += `<path d="${line}L${X(sg[sg.length - 1].week).toFixed(1)} ${Y(0)}L${X(sg[0].week).toFixed(1)} ${Y(0)}Z" fill="var(--accent)" opacity="0.10"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      else h += `<circle cx="${X(sg[0].week)}" cy="${Y(sg[0].score)}" r="2.5" fill="var(--accent)"/>`;
+    }
+    rs.forEach(r => { if (r.injured) h += `<circle cx="${X(r.week)}" cy="${Y(r.score)}" r="5" fill="var(--crit)" stroke="var(--surface)" stroke-width="2"/>`; });
+    const last = rs[rs.length - 1];
+    if (last.status === 'ok' && !last.injured) h += `<circle cx="${X(last.week)}" cy="${Y(last.score)}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`;
+    h += `<line id="tr-x" y1="${m.t}" y2="${m.t + ph}" stroke="var(--ink-2)" stroke-width="1" visibility="hidden"/><rect id="tr-hit" x="${m.l - half}" y="${m.t}" width="${pw + half * 2}" height="${ph}" fill="transparent"/></svg>`;
+    box.innerHTML = h;
+    const hit = $('#tr-hit'), xl = $('#tr-x');
+    hit.addEventListener('pointermove', e => {
+      const bx = box.getBoundingClientRect(), w = Math.round((e.clientX - bx.left - m.l) / pw * (D.WEEKS - 1)) + 1;
+      const r = rs[Math.max(1, Math.min(rs.length, w)) - 1];
+      xl.setAttribute('x1', X(r.week)); xl.setAttribute('x2', X(r.week)); xl.setAttribute('visibility', 'visible');
+      showTip(`<b>Week ${r.week}</b>, ${r.phase.toLowerCase()}<br>` + (r.status === 'out' ? `Out injured (${r.outType.toLowerCase()})` : `Score ${r.score}, ${r.band}` + (r.injured ? `<br>${r.injType} injury, ${r.weeksOut} ${plural(r.weeksOut, 'week', 'weeks')} lost` : '')), e);
+    });
+    hit.addEventListener('pointerleave', () => { xl.setAttribute('visibility', 'hidden'); hideTip(); });
+  }
+
+
+  /* ---------- how a score builds up ---------- */
+  const FACTS = { 'Schedule and travel': ['games', 'minutes', 'b2b', 'load', 'away', 'tz', 'alt', 'phase'], 'Recovery': ['sleep', 'sleepQ', 'stress'], 'Body signals': ['soreness', 'fatigue', 'pain', 'cmj'] };
+  const ALWAYS = new Set(['games', 'minutes', 'load', 'away', 'sleep', 'sleepQ', 'stress', 'soreness', 'fatigue', 'pain', 'cmj']);
+  const SAY = { 'Her history': ['Her history', 'carries', 'adds'], 'Schedule and travel': ['Schedule and travel', 'carry', 'add'], 'Recovery': ['Recovery', 'carries', 'adds'], 'Body signals': ['Body signals', 'carry', 'add'] };
+  function chainHTML(a, wk, sc) {
+    const by = Object.fromEntries(sc.drivers.map(d => [d.id, d]));
+    let run = 0;
+    const stages = D.STAGES.map(st => {
+      const items = st === 'Her history'
+        ? sc.drivers.filter(d => d.scope === st).map(d => ({ text: d.text, pts: d.pts }))
+        : FACTS[st].filter(id => by[id] || ALWAYS.has(id)).map(id => ({ text: D.driverText(id, a, wk), pts: by[id] ? by[id].pts : 0 }));
+      const sub = items.reduce((s, i) => s + i.pts, 0); run += sub;
+      return { st, items, sub, run };
+    });
+    const T = sc.total, act = stages.filter(s => s.sub > 0).sort((p, q) => q.sub - p.sub);
+    let story;
+    if (!T) story = 'Nothing is adding points this week.';
+    else if (act.length === 1) story = `All ${T} ${plural(T, 'point comes', 'points come')} from ${SAY[act[0].st][0].toLowerCase()}.`;
+    else {
+      const rest = act.slice(1).map(s => `${SAY[s.st][0].toLowerCase()} ${SAY[s.st][2]} ${s.sub}`);
+      story = `${SAY[act[0].st][0]} ${SAY[act[0].st][1]} the biggest share, ${act[0].sub} of ${T} points. ` + (rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest[rest.length - 1] : rest[0]).replace(/^./, c => c.toUpperCase()) + '.';
+    }
+    if ((by.sleep || by.sleepQ) && wk.awayPrev >= 2) story += ` The poor sleep follows ${wk.awayPrev} hotel nights.`;
+    if (by.alt) story += ' Altitude brings fatigue on earlier in the game.';
+    return `<p class="story">${story}</p><ol class="chain">` + stages.map((s, i) => `<li class="stg${s.sub ? '' : ' zero'}"><span class="stg-n" aria-hidden="true">${i + 1}</span><div class="stg-h"><b>${s.st}</b><span class="stg-sub">${s.sub ? '+' + s.sub : 'no points'}</span><span class="stg-run">running total ${s.run}</span></div><ul class="facts">`
+      + (s.items.length ? s.items.map(f => `<li${f.pts ? ' class="on"' : ''}><span>${f.text}</span>${f.pts ? `<b>+${f.pts}</b>` : ''}</li>`).join('') : '<li><span>Nothing flagged in her history</span></li>') + '</ul></li>').join('') + '</ol>';
+  }
+  function typesHTML(sc) {
+    const mx = Math.max(...sc.typeShare);
+    return D.TYPES.map((t, i) => `<div class="typ${sc.typeShare[i] === mx ? ' top' : ''}"><span>${t}</span><span class="track"><i style="width:${sc.typeShare[i] / 0.6 * 100}%;max-width:100%"></i></span><span class="v">${Math.round(sc.typeShare[i] * 100)}%</span></div>`).join('');
+  }
+  function optionsHTML(sc) {
+    const order = { 'Schedule and travel': 0, 'Recovery': 1, 'Body signals': 2, 'Her history': 3 }, seen = new Set(), opts = [];
+    for (const d of sc.drivers.slice().sort((p, q) => order[p.scope] - order[q.scope] || q.pts - p.pts)) {
+      const t = D.ADVICE[d.id]; if (t && !seen.has(t)) { seen.add(t); opts.push(t); } if (opts.length === 3) break;
+    }
+    return (opts.length ? opts : ['Nothing flagged. Keep the current plan.']).map(t => `<li>${t}</li>`).join('');
+  }
+
+  /* ---------- try it: build your own week ---------- */
+  const BASE = { tl12: 0, rtpOn: false, acl: false, ankleHx: false, surgery: false, laxity: false, landing: false, hip: false, noOff: false, leaf: false,
+    games: 2, roadGames: 0, minutes: 60, b2b: false, load: 0, nightsAway: 0, tz: 0, alt: false, phase: 'Mid season',
+    sleep: 7.6, sleepQ: 4, stress: 2, soreness: 2, fatigue: 2, pain: 1, cmj: 0 };
+  const PRESETS = [
+    ['Home week, well rested', {}],
+    ['Road trip at altitude', { ankleHx: true, games: 3, roadGames: 3, minutes: 96, b2b: true, load: 14, nightsAway: 5, tz: 2, alt: true, sleep: 6.4, sleepQ: 2, stress: 3, soreness: 3.5, fatigue: 4, pain: 2, cmj: -8 }],
+    ['Back from an ankle sprain', { tl12: 1, rtpOn: true, ankleHx: true, games: 3, roadGames: 1, minutes: 72, load: 32, nightsAway: 2, tz: 1, sleep: 7.2, sleepQ: 3, soreness: 3, fatigue: 2.5, pain: 4, cmj: -4 }],
+    ['Playoff push', { tl12: 1, noOff: true, hip: true, games: 3, roadGames: 2, minutes: 112, b2b: false, load: 22, nightsAway: 4, tz: 1, phase: 'Playoffs', sleep: 6.8, sleepQ: 3, stress: 4, soreness: 4, fatigue: 4, pain: 3, cmj: -11 }]
+  ];
+  let V = { ...BASE, ...PRESETS[1][1] }, preset = 1;
+  const R_ = (k, label, min, max, step, fmt) => ({ k, t: 'range', label, min, max, step, fmt });
+  const SPEC = [
+    ['Her history', 'Fixed factors from her records and preseason screen.', [
+      { k: 'tl12', t: 'seg', label: 'Time-loss injuries, last 12 months', opts: [[0, '0'], [1, '1'], [2, '2'], [3, '3 or more']] },
+      { k: 'rtpOn', t: 'check', label: 'Returned from injury in the last 8 weeks' }, { k: 'acl', t: 'check', label: 'Prior ACL reconstruction' },
+      { k: 'ankleHx', t: 'check', label: 'Recurrent ankle sprains' }, { k: 'surgery', t: 'check', label: 'Other lower-limb surgery' },
+      { k: 'laxity', t: 'check', label: 'Laxity or knee hyperextension' }, { k: 'landing', t: 'check', label: 'Landing screen flag' },
+      { k: 'hip', t: 'check', label: 'Hip strength deficit or asymmetry' }, { k: 'noOff', t: 'check', label: 'No true offseason' },
+      { k: 'leaf', t: 'check', label: 'Menstrual irregularity or LEAF-Q flag' }]],
+    ['Schedule and travel', 'The week ahead.', [
+      { k: 'phase', t: 'select', label: 'Part of the season', opts: ['Preseason', 'Early season', 'Mid season', 'Late season', 'Playoffs'] },
+      { k: 'games', t: 'seg', label: 'Games in 7 days', opts: [0, 1, 2, 3, 4].map(n => [n, String(n)]) },
+      { k: 'roadGames', t: 'seg', label: 'Of those, away', opts: [0, 1, 2, 3, 4].map(n => [n, String(n)]) },
+      R_('minutes', 'Minutes planned', 0, 160, 1, v => v + ' min'),
+      R_('load', 'Load against her 4-week average', -40, 60, 1, v => (v > 0 ? '+' : '') + v + '%'),
+      R_('nightsAway', 'Nights away from home', 0, 7, 1, v => String(v)),
+      { k: 'tz', t: 'seg', label: 'Time zones crossed', opts: [0, 1, 2, 3].map(n => [n, String(n)]) },
+      { k: 'b2b', t: 'check', label: 'Back-to-back games' }, { k: 'alt', t: 'check', label: 'A game at altitude (above 1,200 m)' }]],
+    ['Recovery', 'Averages over the last 7 days.', [
+      R_('sleep', 'Sleep per night', 5, 9, 0.1, v => (+v).toFixed(1) + ' h'),
+      { k: 'sleepQ', t: 'seg', label: 'Sleep quality, 1 poor to 5 great', opts: [1, 2, 3, 4, 5].map(n => [n, String(n)]) },
+      R_('stress', 'Stress, 1 to 5', 1, 5, 0.5, v => (+v).toFixed(1))]],
+    ['Body signals', 'What her body reported over the last 7 days.', [
+      R_('soreness', 'Soreness, 1 to 5', 1, 5, 0.5, v => (+v).toFixed(1)), R_('fatigue', 'Fatigue, 1 to 5', 1, 5, 0.5, v => (+v).toFixed(1)),
+      R_('pain', 'Worst pain, 0 to 10', 0, 10, 1, v => String(v)), R_('cmj', 'Jump height against baseline', -20, 10, 1, v => (v > 0 ? '+' : '') + v + '%')]]
+  ];
+  const SPECBY = {}; SPEC.forEach(g => g[2].forEach(c => { SPECBY[c.k] = c; }));
+  function sbScore() {
+    const a = { acl: V.acl, ankleHx: V.ankleHx, surgery: V.surgery, laxity: V.laxity, landing: V.landing, hip: V.hip, noOff: V.noOff, leaf: V.leaf };
+    const wk = { tl12: V.tl12, rtp: V.rtpOn ? 3 : null, games: V.games, roadGames: Math.min(V.roadGames, V.games), minutes: V.minutes, b2b: V.b2b ? 1 : 0, load: V.load,
+      nightsAway: V.nightsAway, awayPrev: V.nightsAway, tz: V.tz, alt: V.alt ? 1 : 0, phase: V.phase, sleep: V.sleep, sleepQ: V.sleepQ, stress: V.stress, soreness: V.soreness, fatigue: V.fatigue, pain: V.pain, cmj: V.cmj };
+    return { a, wk, sc: D.score(a, wk) };
+  }
+  function renderSandbox() {
+    const ctl = c => {
+      const id = 'sb-' + c.k;
+      if (c.t === 'check') return `<label class="switch"><input type="checkbox" id="${id}" data-k="${c.k}"${V[c.k] ? ' checked' : ''}>${c.label}</label>`;
+      if (c.t === 'range') return `<div class="ctl"><label for="${id}">${c.label}</label><input type="range" id="${id}" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${V[c.k]}"><output id="${id}-o" for="${id}">${c.fmt(V[c.k])}</output></div>`;
+      if (c.t === 'select') return `<div class="ctl wide"><label for="${id}">${c.label}</label><select id="${id}" data-k="${c.k}">${c.opts.map(o => `<option${o === V[c.k] ? ' selected' : ''}>${o}</option>`).join('')}</select></div>`;
+      return `<div class="ctl wide"><span id="${id}-l">${c.label}</span><div class="seg" role="group" aria-labelledby="${id}-l" data-k="${c.k}">${c.opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${V[c.k] === v}"${c.k === 'roadGames' && v > V.games ? ' disabled' : ''}>${t}</button>`).join('')}</div></div>`;
+    };
+    $('#v-try-it').innerHTML = `
+      <div class="prose"><h1>Build a week and watch the risk move</h1>
+      <p>Set an athlete&rsquo;s history and her week. Every change updates the score and shows where the points come from.</p></div>
+      <div class="presets" role="group" aria-label="Starting points">${PRESETS.map((p, i) => `<button type="button" data-p="${i}" aria-pressed="${i === preset}">${p[0]}</button>`).join('')}</div>
+      <div class="sandbox">
+        <div class="sb-controls">${SPEC.map(([name, hint, cs], i) => `<fieldset class="panel sb-group"><legend><span class="stg-n" aria-hidden="true">${i + 1}</span>${name}</legend><p class="fine">${hint}</p>${cs.some(c => c.t === 'check') ? `<div class="sb-rows">${cs.filter(c => c.t !== 'check').map(ctl).join('')}</div><div class="sb-checks">${cs.filter(c => c.t === 'check').map(ctl).join('')}</div>` : `<div class="sb-rows">${cs.map(ctl).join('')}</div>`}</fieldset>`).join('')}</div>
+        <div class="panel detail sb-result" id="sb-result" aria-live="polite"></div>
+      </div>`;
+    refreshSandbox();
+  }
+  function refreshSandbox() {
+    const { a, wk, sc } = sbScore(), s = sc.total, p = D.chanceOf(s), k = bk(sc.band);
+    const zw = [D.BANDS.moderate - 0.5, D.BANDS.high - D.BANDS.moderate, MAXS - D.BANDS.high + 0.5].map(x => x / MAXS * 100);
+    $('#sb-result').innerHTML = `<div class="sb-top"><div class="sb-score"><b>${s}</b><span>risk score</span></div><div class="sb-chance"><b>${pct(p)}</b><span>chance of a time-loss injury this week, ${(p / D.backtest.rate).toFixed(1)} times the all-weeks average</span></div>${pill(sc.band)}</div>
+      <div><div class="zonebar" role="img" aria-label="Score ${s} on a scale from 0 to ${MAXS}, ${sc.band} band"><i class="z low" style="width:${zw[0]}%"></i><i class="z mod" style="width:${zw[1]}%"></i><i class="z high" style="width:${zw[2]}%"></i><span class="zmark ${k}" style="left:${Math.min(s, MAXS) / MAXS * 100}%"></span></div>
+      <div class="zlabels" aria-hidden="true"><span style="left:0">Low</span><span style="left:${zw[0]}%">Moderate</span><span style="left:${zw[0] + zw[1]}%">High</span></div></div>
+      <div class="sec"><h3>How this score built up</h3>${chainHTML(a, wk, sc)}</div>
+      <div class="sec"><h3>Where the risk sits</h3><div class="types">${typesHTML(sc)}</div></div>
+      <div class="sec"><h3>Options to discuss</h3><ul class="options">${optionsHTML(sc)}</ul></div>`;
+    $('#sb-bar').innerHTML = `<span><b>${s}</b> risk score</span>${pill(sc.band)}<span><b>${pct(p)}</b> chance</span>`;
+  }
+  function sbSet(k, v) {
+    V[k] = v; preset = -1;
+    if (k === 'games' && V.roadGames > V.games) V.roadGames = V.games;
+    document.querySelectorAll('.presets button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    document.querySelectorAll('#v-try-it .seg').forEach(g => g.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(V[g.dataset.k] === +b.dataset.v)); if (g.dataset.k === 'roadGames') b.disabled = +b.dataset.v > V.games; }));
+    refreshSandbox();
+  }
+  $('#v-try-it').addEventListener('input', e => {
+    const k = e.target.dataset.k; if (!k) return; const c = SPECBY[k];
+    if (c.t === 'check') sbSet(k, e.target.checked);
+    else if (c.t === 'range') { $('#sb-' + k + '-o').textContent = c.fmt(+e.target.value); sbSet(k, +e.target.value); }
+    else if (c.t === 'select') sbSet(k, e.target.value);
+  });
+  $('#v-try-it').addEventListener('click', e => {
+    const p = e.target.closest('.presets button');
+    if (p) { preset = +p.dataset.p; V = { ...BASE, ...PRESETS[preset][1] }; renderSandbox(); return; }
+    const b = e.target.closest('.seg button'); if (b && !b.disabled) sbSet(b.parentElement.dataset.k, +b.dataset.v);
+  });
+
+
+  /* ---------- on-court numbers ---------- */
+  function courtHTML(r) {
+    const b = r.box, s = r.boxSeason; if (!b) return '';
+    const f1 = v => v.toFixed(1), fp = v => Math.round(v * 100) + '%';
+    const row = (t, x, y) => `<tr><td>${t}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`;
+    const note = r.shotShift
+      ? `<p class="watch">${G('mod', 10)}<span><b>Her shot mix has moved outside.</b> ${fp(b.share3)} of her shots came from three, against ${fp(r.prior3)} before this week. That can be a sign of avoiding contact. It is a watch signal and adds no points to the score.</span></p>`
+      : '<p class="fine" style="margin-top:8px">Shot mix is in line with her season. A clear move toward outside shots would be flagged here as a possible sign of avoiding contact.</p>';
+    return `<div class="sec"><h3>On court</h3><div class="scroll-x"><table class="plain court"><thead><tr><th></th><th class="n">Last 7 days</th><th class="n">Season so far</th></tr></thead><tbody>`
+      + row('Points per game', f1(b.ppg), f1(s.ppg)) + row('Rebounds per game', f1(b.rpg), f1(s.rpg)) + row('Field goal percentage', fp(b.fg), fp(s.fg))
+      + row('Shots per game', f1(b.fga), f1(s.fga)) + row('Three-point attempts per game', f1(b.tpa), f1(s.tpa)) + row('Share of shots from three', fp(b.share3), fp(s.share3))
+      + `</tbody></table></div>${note}</div>`;
+  }
+
+  /* ---------- today: the daily report ---------- */
+  const INJ = { 'Ankle': 'an ankle injury', 'Knee': 'a knee injury', 'Muscle strain': 'a muscle strain', 'Foot and bone stress': 'a foot injury' };
+  function lastInjury(a) {
+    for (let s = SEASON; s >= 0; s--) { const rs = D.byAthlete[a.id][s]; for (let w = (s === SEASON ? S.week : D.WEEKS) - 1; w >= 0; w--) if (rs[w].injured) return rs[w]; }
+    return null;
+  }
+  function renderHome(snap) {
+    const ok = snap.filter(x => !x.out), outs = snap.filter(x => x.out);
+    const high = ok.filter(x => x.base.band === 'High');
+    const healing = [];
+    for (const x of ok) {
+      const k = x.r.rtp; if (k === null || k > 8 || x.base.band === 'High') continue;
+      const inj = lastInjury(x.a), back = k > 0 && S.week - k >= 1 ? rec(x.a, S.week - k) : null;
+      const drop = back && back.status === 'ok' ? back.score - x.base.total : 0;
+      if (k > 0 && drop < 0) continue;
+      const after = inj ? ' after ' + INJ[inj.injType] : '';
+      healing.push({ x, text: k === 0 ? `Returns to play this week${after}.` : `Back ${k} ${plural(k, 'week', 'weeks')}${after}. Risk score ${drop > 0 ? 'down ' + drop + ' since her return' : 'steady since her return'}. Pain ${x.r.pain} out of 10, jump height ${x.r.cmj >= 0 ? 'at or above' : 'within ' + Math.abs(x.r.cmj) + '% of'} baseline.` });
+    }
+    for (const x of outs) { const left = x.r.outTotal - x.r.outWeek; healing.push({ x, out: true, text: `Out with ${INJ[x.r.outType]}, week ${x.r.outWeek} of ${x.r.outTotal}. ` + (left ? `${numWord(left)} more ${plural(left, 'week', 'weeks')} planned.` : 'Due back next week.') }); }
+    const who = a => `<span class="jersey${a.group === 'Roster' ? '' : ' client'}">${a.num}</span>`;
+    const alerts = high.map(x => {
+      const sc = x.base, opt = optionsHTML(sc).replace(/<\/?li>/g, '|').split('|').filter(Boolean)[0];
+      return `<a class="rcard alert" href="#this-week" data-id="${x.a.id}">${who(x.a)}<span class="rc-main"><b>${x.a.pos}, ${x.a.group === 'Roster' ? 'team roster' : 'outside client'}</b><span>${sc.drivers.slice(0, 2).map(d => d.text).join('. ')}.</span><span class="rc-do">${opt}</span></span><span class="rc-side">${pill(sc.band)}<span class="num">Score ${sc.total}, ${pct(D.chanceOf(sc.total))} chance</span></span></a>`;
+    }).join('');
+    const heals = healing.map(h => `<a class="rcard heal" href="#this-week" data-id="${h.x.a.id}">${who(h.x.a)}<span class="rc-main"><b>${h.x.a.pos}, ${h.x.a.group === 'Roster' ? 'team roster' : 'outside client'}</b><span>${h.text}</span></span><span class="rc-side">${h.out ? '<span class="pill out">Out</span>' : pill(h.x.base.band) + spark(h.x.a)}</span></a>`).join('');
+    const nh = high.length, ng = healing.length;
+    $('#v-today').innerHTML = `
+      <div class="prose"><p class="rep-date">Daily report, week ${S.week} of ${D.WEEKS}, ${D.phaseOf(S.week).toLowerCase()}</p>
+        <h1>${nh ? numWord(nh) + ' ' + plural(nh, 'athlete needs', 'athletes need') + ' attention today' : 'No athletes need attention today'}</h1>
+        <p>${ok.length} of ${snap.length} athletes are available and ${ok.length - nh} of them sit in the Low or Moderate band. ${ng ? numWord(ng) + ' ' + plural(ng, 'is', 'are') + ' recovering on track.' : ''}</p></div>
+      <section class="rep-sec" aria-label="High risk"><h2>${G('high', 12)}High risk</h2>${alerts || '<p class="rep-empty">No athletes are in the High band today.</p>'}</section>
+      <section class="rep-sec" aria-label="Recovering on track"><h2>${G('low', 12)}Recovering on track</h2>${heals || '<p class="rep-empty">No athletes are returning from injury right now.</p>'}</section>
+      <div class="rep-cta"><a class="btn" href="#this-week">Open the in-depth report</a><a class="linkbtn" href="#try-it">Build your own scenario</a></div>`;
+  }
+
+  /* ---------- back-test ---------- */
+  function renderBacktest() {
+    const b = D.backtest, mx = Math.max(...b.bandStats.map(s => s.injuries / s.weeks)) * 1.5;
+    const hi = b.bandStats[2], lo = b.bandStats[0];
+    const rows = b.bandStats.map(s => {
+      const rate = s.injuries / s.weeks, k = bk(s.band), w = rate / mx * 100;
+      return `<div class="hb-row"><span>${pill(s.band)}<small>${s.injuries} injuries in ${s.weeks} weeks</small></span><div class="hb-track" data-tip="<b>${s.band} weeks</b><br>${s.injuries} injuries in ${s.weeks} athlete-weeks<br>${pct(rate)} of weeks"><i class="hb-bar" style="width:${w}%;background:var(--${{ low: 'good', mod: 'warn', high: 'crit' }[k]})"></i><span class="hb-val" style="left:${Math.max(w, b.rate / mx * 100 + 0.6)}%">${pct(rate)}</span><span class="hb-ref" style="left:${b.rate / mx * 100}%"></span></div></div>`;
+    }).join('');
+    const cap = [['This risk score', b.capture.model, 'var(--accent)'], ['Injury history and minutes only', b.capture.naive, 'var(--ink-3)'], ['Picking weeks at random', b.capture.chance, 'var(--ink-3)']];
+    const capRows = cap.map(([t, v, c]) => `<div class="hb-row"><span>${t}</span><div class="hb-track" data-tip="<b>${t}</b><br>${Math.round(v * 100)}% of injuries fell in its top fifth of weeks"><i class="hb-bar" style="width:${v / 0.62 * 100}%;background:${c}"></i><span class="hb-val" style="left:${v / 0.62 * 100}%">${Math.round(v * 100)}%</span></div></div>`).join('');
+    const hold = b.holdout.map(h => `<tr><td>${pill(h.band)}</td><td class="n">${h.weeks}</td><td class="n">${h.expected.toFixed(1)}</td><td class="n">${h.actual}</td></tr>`).join('');
+    const types = b.byType.map(t => `<tr><td>${t.type}</td><td class="n">${t.n}</td></tr>`).join('');
+    $('#v-back-test').innerHTML = `
+      <div class="prose"><h1>Would the score have seen the injuries coming?</h1>
+      <p>Three simulated seasons were replayed one week at a time. Each athlete was scored using only what was known at the start of that week, then compared with what happened next.</p></div>
+      <div class="figs">
+        <div class="panel fig"><b>${b.weeks}</b><span>athlete-weeks scored</span></div>
+        <div class="panel fig"><b>${b.injuries}</b><span>time-loss injuries</span></div>
+        <div class="panel fig"><b>${pct(b.rate)}</b><span>of weeks ended in an injury</span></div>
+        <div class="panel fig"><b>${(hi.injuries / hi.weeks / (lo.injuries / lo.weeks)).toFixed(1)}&times;</b><span>injury rate in High weeks compared with Low weeks</span></div>
+      </div>
+      <div class="grid2">
+        <div class="panel card"><h2>Injury rate by risk band</h2><p>Share of athlete-weeks in each band that ended in a time-loss injury.</p>
+          <div class="hb">${rows}</div>
+          <p class="hb-refnote">The thin marker on each bar shows the rate across all weeks, ${pct(b.rate)}.</p></div>
+        <div class="panel card"><h2>Injuries caught in the riskiest fifth of weeks</h2><p>Rank every week by risk and take the top 20%. A useful score puts well over 20% of the injuries there.</p>
+          <div class="hb">${capRows}</div>
+          <p>Weekly monitoring adds only a little to injury history in this simulation. How much it adds for real athletes is the question a real back-test answers.</p></div>
+        <div class="panel card"><h2>Held-out season check</h2><p>The link from score to weekly chance was fitted on ${D.SEASONS[0]} and ${D.SEASONS[1]} only, then tested on ${D.SEASONS[2]}.</p>
+          <div class="scroll-x"><table class="plain"><thead><tr><th>Band in ${D.SEASONS[2]}</th><th class="n">Weeks</th><th class="n">Injuries expected</th><th class="n">Injuries seen</th></tr></thead><tbody>${hold}</tbody></table></div></div>
+        <div class="panel card"><h2>Injuries by type</h2><p>All three simulated seasons.</p>
+          <div class="scroll-x"><table class="plain"><thead><tr><th>Type</th><th class="n">Injuries</th></tr></thead><tbody>${types}</tbody></table></div></div>
+      </div>
+      <div class="note"><b>These results show the shape of the report. They say nothing yet about real accuracy.</b> The injuries here were generated by a simulation that mixes published risk factors with a large dose of chance, so the score was always going to find some signal. With about ${b.injuries} injuries, the numbers would also shift noticeably with a different draw. Run on your own three seasons, this page would show how well the score works for your athletes.</div>`;
+  }
+
+  /* ---------- method ---------- */
+  function renderMethod() {
+    const rows = D.W.map(w => `<tr><td>${w.name}</td><td class="n">${w.id === 'tl12' ? 'up to ' + w.pts * w.thr : w.pts}</td><td>${w.scope}</td><td>${w.ev}</td></tr>`).join('');
+    $('#v-method').innerHTML = `
+      <div class="prose"><h1>How the demo works</h1>
+      <p>A transparent points score, not a black box. Every point on an athlete&rsquo;s score traces back to a named factor that staff can see and challenge.</p></div>
+      <div class="grid2">
+        <div class="panel card"><h2>From data to a decision</h2>
+          <ol class="method-list">
+            <li><b>Her history.</b> Fixed factors from records and screening: prior injuries, surgery, a recent return to play, laxity, landing mechanics, hip strength.</li>
+            <li><b>Schedule and travel.</b> The week ahead: games, minutes, back-to-backs, load against her own 4-week average, nights away, time zones, altitude.</li>
+            <li><b>Recovery.</b> Sleep hours, sleep quality and stress over the last 7 days.</li>
+            <li><b>Body signals.</b> Soreness, fatigue, pain and jump height against her own baseline.</li>
+            <li><b>Score, band and chance.</b> Points add up through the four stages. Moderate starts at ${D.BANDS.moderate} and High at ${D.BANDS.high}. A one-variable logistic fit turns the score into a weekly chance of a time-loss injury.</li>
+            <li><b>Action.</b> The page shows how the score built up and options to discuss. Staff decide.</li>
+          </ol></div>
+        <div class="panel card"><h2>How travel, hotels and altitude enter the score</h2>
+          <ul class="method-list">
+            <li><b>Directly.</b> Four or more nights away, two or more time zones and a game at altitude each add a point for the week ahead.</li>
+            <li><b>Through recovery.</b> In the simulation, hotel nights and time zones lower sleep hours and sleep quality over the following days, and poor sleep raises soreness and fatigue. Those then score in their own stages.</li>
+            <li><b>Why the points are small.</b> Research links travel to injury and to worse sleep on the road, but findings are mixed. For altitude the evidence covers fatigue and performance, and an injury link is unproven.</li>
+            <li><b>Altitude in practice.</b> No current WNBA home arena sits above 1,200 m, so this factor mostly matters for overseas, neutral-site or training-camp locations.</li>
+          </ul></div>
+        <div class="panel card"><h2>What is simulated</h2>
+          <ul class="method-list">
+            <li><b>Athletes.</b> ${D.athletes.length} invented players: 12 on a team roster and 3 outside clients on their own schedules. Jersey numbers are arbitrary.</li>
+            <li><b>Seasons.</b> ${D.SEASONS.length} seasons of ${D.WEEKS} weeks, from preseason to playoffs, with generated schedules, loads and wellness scores.</li>
+            <li><b>Injuries.</b> Drawn at random each week. Risk factors nudge the odds and chance does most of the work, as it does on court.</li>
+            <li><b>On-court numbers.</b> Points, rebounds and shooting are generated for each athlete. In the simulation, athletes in pain or just back from injury take more of their shots from three.</li>
+            <li><b>Injury-type split.</b> How each factor is shared across ankle, knee, muscle and foot is a working assumption to be replaced by real data.</li>
+          </ul></div>
+        <div class="panel card"><h2>What real data would change</h2>
+          <ul class="method-list">
+            <li><b>The weights.</b> Today they are starting estimates from published research and clinical reasoning. A back-test on real seasons retunes them.</li>
+            <li><b>The bands.</b> Cut-offs move to match how often staff want to be alerted.</li>
+            <li><b>The comparison that matters.</b> Staff rate each athlete before seeing the score, so the tool is judged against clinical judgment.</li>
+            <li><b>Privacy.</b> Athletes are coded, health data needs consent, and scores stay with medical and performance staff.</li>
+          </ul></div>
+        <div class="panel card"><h2>Limits to be clear about</h2>
+          <ul class="method-list">
+            <li><b>It ranks risk. It does not predict injuries.</b> Most High weeks pass without one, and some injuries arrive in Low weeks.</li>
+            <li><b>One squad is a small sample.</b> Expect a verdict of useful, not useful or too early to tell.</li>
+            <li><b>Shot mix is an untested idea.</b> A move toward outside shots may signal contact avoidance. It is shown as a watch signal and adds no points until real data supports it.</li>
+            <li><b>Contact injuries are largely chance.</b> No monitoring data foresees a landing on another player&rsquo;s foot.</li>
+          </ul></div>
+      </div>
+      <div class="panel card"><h2>Every factor in the score</h2>
+        <div class="scroll-x"><table class="plain"><thead><tr><th>Factor</th><th class="n">Points</th><th>When it is measured</th><th>Evidence</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+
+  /* ---------- orchestration ---------- */
+  function live() { S.snap = snapshot(); renderLead(S.snap); renderStrip(S.snap); renderTable(S.snap); refreshDetail(); }
+  function full() {
+    S.snap = snapshot();
+    if (!S.sel) S.sel = S.snap[0].a.id;
+    renderLead(S.snap); renderStrip(S.snap); renderTable(S.snap); renderDetail(); renderHome(S.snap);
+  }
+  function select(id, scroll) {
+    if (id === S.sel) return;
+    S.sel = id; S.what = null; full();
+    if (scroll && innerWidth <= 1020) $('#detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function setWeek(w) { S.week = Math.max(1, Math.min(D.WEEKS, w)); S.what = null; full(); }
+
+  $('#wk-prev').addEventListener('click', () => setWeek(S.week - 1));
+  $('#wk-next').addEventListener('click', () => setWeek(S.week + 1));
+  const pickFrom = e => { const g = e.target.closest('[data-id]'); return g ? g.dataset.id : null; };
+  for (const sel of ['#strip', '#roster']) {
+    $(sel).addEventListener('click', e => { const id = pickFrom(e); if (id) select(id, true); });
+    $(sel).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const id = pickFrom(e); if (id) { e.preventDefault(); select(id, true); } } });
+  }
+  $('#v-today').addEventListener('click', e => { const id = pickFrom(e); if (id) select(id, false); });
+  $('#strip').addEventListener('pointermove', e => { const id = pickFrom(e); if (id) showTip(dotTip(id), e); else hideTip(); });
+  $('#strip').addEventListener('pointerleave', hideTip);
+  $('#detail').addEventListener('input', e => { if (e.target.matches('#wi-min, #wi-sleep, #wi-b2b')) readControls(); });
+  $('#detail').addEventListener('click', e => {
+    const g = e.target.closest('#wi-games button');
+    if (g) { S.games = +g.dataset.g; readControls(); return; }
+    if (e.target.closest('#wi-reset')) { S.what = null; renderDetail(); live(); }
+  });
+  document.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t.dataset.tip, e); else if (!e.target.closest || !e.target.closest('#strip, #trend')) hideTip(); });
+
+  const TABS = ['today', 'this-week', 'try-it', 'back-test', 'method'];
+  function route() {
+    const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+    for (const k of TABS) { $('#v-' + k).classList.toggle('on', k === t); const a = document.querySelector(`nav.tabs a[data-tab="${k}"]`); if (k === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    document.body.classList.toggle('try', t === 'try-it');
+    if (t === 'this-week') { renderStrip(S.snap); renderTrend(); }
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', route);
+
+  renderBacktest(); renderMethod(); renderSandbox(); full(); route();
+  let raf = 0, lastW = 0;
+  new ResizeObserver(() => {
+    const w = $('#strip').clientWidth; if (!w || w === lastW) return; lastW = w;
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { renderStrip(S.snap); renderTrend(); });
+  }).observe($('#strip'));
+})();
+
+</script>
+</body>
+</html>
